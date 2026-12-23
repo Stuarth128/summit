@@ -169,7 +169,7 @@ Views.more = () => {
   <section class="card route-card">${Art.route(routeProgress(t), c ? c.name : '')}<div class="route-meta"><div><b>${esc(c ? c.name : 'Not started yet')}</b><span>${esc(pr.north || '')}</span></div><div><b>${left}</b><span>days left</span></div></div></section>
   <div class="menu">${tile('tab', 'data-tab="habits"', 'habits', 'Habits', 'Week grid and streaks')}${tile('tab', 'data-tab="overview"', 'wheel', 'Wheel of Life', 'Re-score your eight areas')}
     ${tile('tab', 'data-tab="reflect"', 'reflect', 'Reflect', 'Weekly and 12-week reviews')}${tile('syncTap', '', 'sync', 'Sync', syncText)}
-    <a class="mtile" href="reminders.ics"><i>${icon('bell')}</i><b>Reminders</b><small>Add them to Calendar</small></a>${tile('settings', '', 'gear', 'Settings', 'Theme, targets, backup')}</div>`;
+    ${tile('widgetSetup', '', 'today', 'Widget', 'Next task on the Home Screen')}<a class="mtile" href="reminders.ics"><i>${icon('bell')}</i><b>Reminders</b><small>Add them to Calendar</small></a>${tile('settings', '', 'gear', 'Settings', 'Theme, targets, backup')}</div>`;
 };
 Views.overview = () => {
   const t = D.today(), c = P.cycleFor(t), as = areas(), pg = priGoals();

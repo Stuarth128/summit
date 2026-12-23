@@ -9,6 +9,16 @@ const KINDS = [['approval', 'Approval'], ['shipped', 'Shipped improvement'], ['r
 
 W.manual = g => { const p = Number(g.progress) || 0; return `<div class="w-manual">${meter(p, 's1', p + '%')}<div class="stepper wide"><button data-act="goalStep" data-id="${esc(g.id)}" data-d="-10" aria-label="Less">−</button><output>${p}%</output><button data-act="goalStep" data-id="${esc(g.id)}" data-d="10" aria-label="More">+</button></div></div>`; };
 
+let widgetCode = '';
+function copyText(text, okMsg) {
+  const fallback = () => { /* older browsers: select from a hidden field */
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;left:0;top:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove(); toast(ok ? okMsg : 'Copying was blocked by the browser.');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback); else fallback();
+}
 let pendingRender = false;
 function typing() { const a = document.activeElement; return a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range'; }
 function render(why) {
@@ -272,6 +282,21 @@ const Actions = {
   syncNow() { toast('Syncing…'); Sync.run().then(() => { toast(Sync.state.status === 'ok' ? 'Synced.' : 'Sync failed: ' + Sync.state.error); settingsSheet(); }); },
   syncOff() { Sync.setCfg(null); toast('Sync disconnected. Data stays on this device.'); settingsSheet(); },
   syncTap() { if (Sync.cfg()) Actions.syncNow(); else settingsSheet(); },
+  widgetSetup() {
+    const c = Sync.cfg();
+    if (!c) { toast('Connect sync first. The widget reads your private repository.'); return; }
+    /* load the script now so the copy button can write to the clipboard inside the tap itself */
+    fetch('widget.js').then(r => r.ok ? r.text() : '').then(t => { widgetCode = t.replace('__OWNER__', c.owner).replace('__REPO__', c.repo).replace('__BRANCH__', c.branch || 'main').replace('__APP_URL__', location.origin + location.pathname + '#today'); }).catch(() => { widgetCode = ''; });
+    Sheet.open('Home Screen widget', '<p class="fine">Shows your next task, today\'s progress, your streak and study hours. It reads your private repository directly, so it is right even before you open the app.</p>' +
+      '<ol class="steps"><li>Install the free <b>Scriptable</b> app from the App Store.</li>' +
+      '<li>Tap <b>Copy widget script</b> below. In Scriptable tap +, paste, and name it Summit.</li>' +
+      '<li>Tap the play button once. It asks for your token: come back here, tap <b>Copy token</b>, and paste it.</li>' +
+      '<li>On the Home Screen, hold an empty spot, tap +, choose Scriptable and a size. Then hold the new widget, tap Edit Widget and pick Summit as the script.</li></ol>' +
+      '<div class="btnrow"><button class="btn primary" data-act="copyWidget">Copy widget script</button><button class="btn" data-act="copyToken">Copy token</button></div>' +
+      '<p class="fine">The token stays in the iPhone Keychain, not in the script. The widget refreshes about every 15 minutes; iOS decides the exact moment.</p>', { noFocus: true });
+  },
+  copyWidget() { if (!widgetCode) { toast('Still loading the script. Tap again in a second.'); return; } copyText(widgetCode, 'Widget script copied. Paste it into Scriptable.'); },
+  copyToken() { const c = Sync.cfg(); if (c && c.token) copyText(c.token, 'Token copied. Paste it into Scriptable.'); },
   exportData() { download('summit-backup-' + D.today() + '.json', JSON.stringify({ format: 'summit-backup', saved: new Date().toISOString(), kv: Store.all() })); }
 };
 const Changes = {

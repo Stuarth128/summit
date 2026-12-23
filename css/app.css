@@ -518,3 +518,6 @@ textarea { resize: vertical; line-height: 1.4; }
   .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .day { min-height: 70px; }
 }
+ol.steps { margin: 12px 0 4px; padding: 0; list-style: none; counter-reset: st; display: grid; gap: 10px; }
+ol.steps li { counter-increment: st; position: relative; padding-left: 38px; min-height: 26px; font-size: 14.5px; }
+ol.steps li::before { content: counter(st); position: absolute; left: 0; top: -2px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font: 800 13px var(--round); }
