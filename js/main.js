@@ -312,9 +312,17 @@ const Actions = {
       '<li>Tap the play button once. It asks for your token: come back here, tap <b>Copy token</b>, and paste it.</li>' +
       '<li>On the Home Screen, hold an empty spot, tap +, choose Scriptable and a size. Then hold the new widget, tap Edit Widget and pick Summit as the script.</li></ol>' +
       '<div class="btnrow"><button class="btn primary" data-act="copyWidget">Copy widget script</button><button class="btn" data-act="copyToken">Copy token</button></div>' +
-      '<p class="fine">The token stays in the iPhone Keychain, not in the script. The widget refreshes about every 15 minutes; iOS decides the exact moment.</p>', { noFocus: true });
+      '<p class="fine">The token stays in the iPhone Keychain, not in the script. The widget refreshes about every 15 minutes; iOS decides the exact moment.</p>' +
+      '<details class="more"><summary>Make a tap open this app, not Safari</summary><p class="fine">iOS has no official way to do this. One trick through the Shortcuts app works on some iOS versions. Test it before you switch.</p>' +
+      '<ol class="steps"><li>Tap <b>Copy app link</b> below. In the Shortcuts app tap +, add the action <b>Open URLs</b> and paste the link into it.</li>' +
+      '<li>Name the shortcut <b>Open Summit</b>, exactly like that.</li>' +
+      '<li>Run it once from Shortcuts. If this app opens, go on. If Safari opens or says the address is invalid, your iPhone does not allow it: stop here and keep the normal script.</li>' +
+      '<li>Tap <b>Copy script that opens the app</b> and paste it over the Summit script in Scriptable.</li></ol>' +
+      '<div class="btnrow"><button class="btn" data-act="copyAppLink">Copy app link</button><button class="btn" data-act="copyWidget" data-open="Open Summit">Copy script that opens the app</button></div>' +
+      '<p class="fine">A tap then passes through Shortcuts for a moment and lands on Today.</p></details>', { noFocus: true });
   },
-  copyWidget() { if (!widgetCode) { toast('Still loading the script. Tap again in a second.'); return; } copyText(widgetCode, 'Widget script copied. Paste it into Scriptable.'); },
+  copyWidget(el) { if (!widgetCode) { toast('Still loading the script. Tap again in a second.'); return; } copyText(widgetCode.replace("'__OPEN_WITH__'", "'" + ((el && el.dataset.open) || '') + "'"), 'Widget script copied. Paste it into Scriptable.'); },
+  copyAppLink() { copyText('webapp://' + location.host + location.pathname.replace(/index\.html$/, ''), 'App link copied. Paste it into the Open URLs action.'); },
   copyToken() { const c = Sync.cfg(); if (c && c.token) copyText(c.token, 'Token copied. Paste it into Scriptable.'); },
   pushSetup() {
     const on = Push.on();

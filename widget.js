@@ -1,4 +1,4 @@
-// Summit widget for the free Scriptable app (iPhone). Version 3.
+// Summit widget for the free Scriptable app (iPhone). Version 4.
 // It reads your plan and your progress from your private repository and works out today by itself.
 //
 // What each size shows:
@@ -7,12 +7,15 @@
 //   Large          the phrase of the day, big, over your route up the mountain for the year.
 //   Lock Screen    rectangular, circular and inline versions.
 // Any Home Screen size shows the phrase view if you set the widget's Parameter to: quote
-// The Summit app fills in the four values below when you copy this script from More > Widget.
+// The Summit app fills in the values below when you copy this script from More > Widget.
+// OPEN_WITH is the name of a shortcut in the Shortcuts app that opens the installed Summit app. When it is
+// empty, a tap on the widget opens the link in Safari instead, because iOS offers no direct way in.
 
 const OWNER = '__OWNER__';
 const REPO = '__REPO__';
 const BRANCH = '__BRANCH__';
 const APP_URL = '__APP_URL__';
+const OPEN_WITH = '__OPEN_WITH__';
 
 const KEY = 'summit-token';
 const LIME = '#c8ff2e', INK = '#0b0b0c', WHITE = '#fafafa', GREY = '#a0a0ab', FLAME = '#ff7a1a';
@@ -217,6 +220,8 @@ function heroMedium(w, s) {
   right.addSpacer(6);
   streakChip(right, s, HERO);
 }
+// who said the phrase of the day, when it is a quotation (there is no room for it on the small size)
+function byLine(w, s, fam) { if (s.by && fam !== 'small') { w.addSpacer(3); text(w, s.by, 10, 'bold', NIGHT.soft); } }
 // free day or day closed: the dark card with the phrase of the day
 function calm(w, s, fam) {
   const closed = s.total > 0;
@@ -224,7 +229,7 @@ function calm(w, s, fam) {
   topRow(w, s, NIGHT, closed ? 'Day closed' : (s.label || 'Free day'));
   w.addSpacer(fam === 'small' ? 6 : 8);
   if (closed) { text(w, trim(s.done) + ' of ' + s.total + '. Done.', fam === 'small' ? 20 : 25, 'heavy', LIME); w.addSpacer(4); text(w, s.phrase, fam === 'small' ? 12 : 14, 'bold', NIGHT.ink, 3); }
-  else text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, 4);
+  else { text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, s.by && fam !== 'small' ? 3 : 4); byLine(w, s, fam); }
   w.addSpacer();
   if (!timer(w, s, NIGHT, 14)) text(w, closed ? 'Log your hours, then stop.' : 'Checked in. Rest.', 11, 'bold', NIGHT.soft);
 }
@@ -246,7 +251,8 @@ function calmPhrase(w, s, fam) {
   w.setPadding(14, fam === 'small' ? 14 : 17, 13, 15);
   topRow(w, s, NIGHT, s.label || 'Summit');
   w.addSpacer(fam === 'small' ? 6 : 8);
-  text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, 4);
+  text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, s.by && fam !== 'small' ? 3 : 4);
+  byLine(w, s, fam);
   w.addSpacer();
   if (s.next) text(w, nextLabel(s) + ': ' + s.next.title, 11, 'bold', LIME);
   timer(w, s, NIGHT, 13);
@@ -261,7 +267,8 @@ function lockScreen(w, s, fam, problem) {
 }
 function build(s, problem) {
   const w = new ListWidget(), fam = config.widgetFamily || 'medium';
-  if (APP_URL.indexOf('http') === 0) w.url = APP_URL;
+  if (OPEN_WITH && OPEN_WITH.indexOf('__') !== 0) w.url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(OPEN_WITH);
+  else if (APP_URL.indexOf('http') === 0) w.url = APP_URL;
   if (fam.indexOf('accessory') === 0) { lockScreen(w, s, fam, problem); return w; }
   if (problem) { w.backgroundImage = background(fam, NIGHT, 0); w.setPadding(16, 16, 16, 16); text(w, 'SUMMIT', 10, 'bold', LIME); w.addSpacer(6); text(w, problem, 13, 'bold', NIGHT.ink, 6); return w; }
   const param = String((typeof args !== 'undefined' && args.widgetParameter) || '').toLowerCase();
