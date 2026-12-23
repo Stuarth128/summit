@@ -1,8 +1,12 @@
-// Summit widget for the free Scriptable app (iPhone).
-// It reads your plan and your progress from your private repository and works out today by itself,
-// so it is right even on a day you have not opened the app yet.
-// Sizes: small, medium, and the rectangular Lock Screen widget. Large shows one phrase a day;
-// so does any size if you set the widget's Parameter to: quote
+// Summit widget for the free Scriptable app (iPhone). Version 2.
+// It reads your plan and your progress from your private repository and works out today by itself.
+//
+// What each size shows:
+//   Small, Medium  a bright "next" card while something is open; a dark card with your phrase of the day
+//                  when the day is free or closed.
+//   Large          the phrase of the day, big, over your route up the mountain for the year.
+//   Lock Screen    rectangular, circular and inline versions.
+// Any Home Screen size shows the phrase view if you set the widget's Parameter to: quote
 // The Summit app fills in the four values below when you copy this script from More > Widget.
 
 const OWNER = '__OWNER__';
@@ -11,7 +15,9 @@ const BRANCH = '__BRANCH__';
 const APP_URL = '__APP_URL__';
 
 const KEY = 'summit-token';
-const C = { top: '#17171b', bottom: '#09090b', ink: '#fafafa', ink2: '#a0a0ab', accent: '#c8ff2e', dim: '#2a2a30', flame: '#ff7a1a' };
+const LIME = '#c8ff2e', INK = '#0b0b0c', WHITE = '#fafafa', GREY = '#a0a0ab', FLAME = '#ff7a1a';
+const HERO = { base: LIME, far: '#b7ee1c', near: '#a3d911', ink: INK, soft: new Color(INK, 0.62), accent: INK, track: new Color(INK, 0.16), timer: INK };
+const NIGHT = { base: '#0c0c0f', far: '#16161b', near: '#202027', ink: WHITE, soft: new Color(GREY), accent: LIME, track: new Color(WHITE, 0.14), timer: FLAME };
 
 // ---------- dates ----------
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -61,7 +67,7 @@ function summarise(plan, state) {
   const data = Object.assign({}, plan.items || {});
   const kv = (state && state.kv) || {};
   for (const k in kv) { const rec = kv[k]; if (!Array.isArray(rec)) continue; if (rec[1] == null) delete data[k]; else data[k] = rec[1]; }
-  const today = iso(new Date()), mon = monday(today);
+  const now = new Date(), today = iso(now), mon = monday(today);
   const tasks = Object.keys(data).filter(k => k.startsWith('task:')).map((k, i) => Object.assign({ id: k.slice(5), i }, data[k])).filter(t => matches(t, today))
     .sort((a, b) => { const x = a.at || '99', y = b.at || '99'; return x < y ? -1 : x > y ? 1 : a.i - b.i; });
   const doneOf = t => Number(data['done:' + today + ':' + t.id]) || 0;
@@ -74,108 +80,187 @@ function summarise(plan, state) {
   while (seen[d] && streak < 800) { streak++; d = addDays(d, -1); }
   let moved = Number(data['meta:gridCredit']) || 0;
   for (const k in data) if (k.startsWith('box:')) moved += Number(k.slice(4)) || 0;
-  let label = '';
+  let label = '', route = 0, lastEnd = '';
   Object.keys(data).filter(k => k.startsWith('cycle:')).forEach(k => {
     const c = data[k], n = Number(k.slice(6));
-    if (today >= c.start && today <= (c.review || c.end)) label = n === 0 ? 'Kickoff · day ' + (diff(today, c.start) + 1) : today > c.end ? (c.label || 'Cycle ' + n) + ' · review' : (c.label || 'Cycle ' + n) + ' · week ' + (Math.floor(diff(today, monday(c.start)) / 7) + 1);
+    if (c.end > lastEnd) lastEnd = c.end;
+    if (today < c.start || today > (c.review || c.end)) return;
+    const weeks = Math.max(1, Math.round((diff(c.end, monday(c.start)) + 1) / 7)), week = Math.floor(diff(today, monday(c.start)) / 7) + 1;
+    if (n === 0) { label = 'Kickoff · day ' + (diff(today, c.start) + 1); route = 0.05; }
+    else if (today > c.end) { label = (c.label || 'Cycle ' + n) + ' · review'; route = n; }
+    else { label = (c.label || 'Cycle ' + n) + ' · week ' + week; route = (n - 1) + Math.min(1, week / weeks); }
   });
+  if (!label && lastEnd && today > lastEnd) route = 4;
   const profile = data['meta:profile'] || {};
+  const quotes = Array.isArray(data['meta:quotes']) && data['meta:quotes'].length ? data['meta:quotes'] : ['Motivation goes. Discipline is what stays.'];
+  const dayNo = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
+  const parts = String(quotes[dayNo % quotes.length]).split(' — ');
   return {
-    label, tasks: tasks.map(t => doneOf(t)), total: tasks.length, done: tasks.reduce((s, t) => s + doneOf(t), 0),
+    label, route, tasks: tasks.map(t => doneOf(t)), total: tasks.length, done: tasks.reduce((s, t) => s + doneOf(t), 0),
     next: next ? { title: low && next.low ? next.low : next.title, at: clock(next.at) } : null, low,
     streak, lit: !!seen[today], study: weekSum('h-study'), studyTarget: profile.studyTarget || 8, play: weekSum('h-game'),
-    moved, currency: profile.currency || '', level: (data['meta:leash'] || {}).level || 1, quotes: Array.isArray(data['meta:quotes']) ? data['meta:quotes'] : []
+    moved, currency: profile.currency || '', level: (data['meta:leash'] || {}).level || 1, phrase: parts[0], by: parts[1] || ''
   };
 }
 
 // ---------- drawing ----------
+function poly(dc, pts, color) {
+  const p = new Path();
+  p.move(new Point(pts[0][0], pts[0][1]));
+  for (let i = 1; i < pts.length; i++) p.addLine(new Point(pts[i][0], pts[i][1]));
+  p.closeSubpath();
+  dc.addPath(p); dc.setFillColor(new Color(color)); dc.fillPath();
+}
+function dot(dc, x, y, r, color) { dc.setFillColor(new Color(color)); dc.fillEllipse(new Rect(x - r, y - r, r * 2, r * 2)); }
+// the background: flat colour with two mountain ridges; on the large widget also your route for the year
+function background(fam, P, route) {
+  const W = fam === 'small' ? 360 : 760, H = fam === 'large' ? 800 : 360, top = fam === 'large' ? 0.5 : 0.12;
+  const y = f => H * (top + (1 - top) * f);
+  const dc = new DrawContext(); dc.size = new Size(W, H); dc.opaque = true; dc.respectScreenScale = false;
+  dc.setFillColor(new Color(P.base)); dc.fillRect(new Rect(0, 0, W, H));
+  poly(dc, [[0, y(0.74)], [W * 0.14, y(0.56)], [W * 0.25, y(0.68)], [W * 0.41, y(0.40)], [W * 0.53, y(0.62)], [W * 0.67, y(0.36)], [W * 0.80, y(0.58)], [W * 0.92, y(0.46)], [W, y(0.60)], [W, H], [0, H]], P.far);
+  const ridge = [[0, 0.95], [0.08, 0.91], [0.29, 0.80], [0.50, 0.69], [0.71, 0.55], [0.93, 0.27], [1, 0.38]];
+  poly(dc, ridge.map(p => [W * p[0], y(p[1])]).concat([[W, H], [0, H]]), P.near);
+  if (fam === 'large') {
+    const camps = ridge.slice(1, 6).map(p => [W * p[0], y(p[1]) - 6]);
+    for (let i = 0; i < 4; i++) for (let k = 1; k < 9; k++) dot(dc, camps[i][0] + (camps[i + 1][0] - camps[i][0]) * k / 9, camps[i][1] + (camps[i + 1][1] - camps[i][1]) * k / 9, 2.5, WHITE);
+    camps.forEach((c, i) => { dot(dc, c[0], c[1], 11, WHITE); dot(dc, c[0], c[1], 7.5, route >= i ? LIME : P.near); });
+    const seg = Math.max(0, Math.min(3, Math.floor(route))), f = Math.max(0, Math.min(1, route - seg));
+    const mx = route >= 4 ? camps[4][0] : camps[seg][0] + (camps[seg + 1][0] - camps[seg][0]) * f, my = route >= 4 ? camps[4][1] : camps[seg][1] + (camps[seg + 1][1] - camps[seg][1]) * f;
+    dot(dc, mx, my, 17, INK); dot(dc, mx, my, 12, LIME);
+    const flag = new Path(), s = camps[4];
+    flag.move(new Point(s[0], s[1] - 12)); flag.addLine(new Point(s[0], s[1] - 54)); flag.addLine(new Point(s[0] + 30, s[1] - 45)); flag.addLine(new Point(s[0], s[1] - 36)); flag.closeSubpath();
+    dc.addPath(flag); dc.setFillColor(new Color(LIME)); dc.fillPath();
+  }
+  return dc.getImage();
+}
+// a progress ring with a label in the middle
+function ring(frac, label, px, fg, track, ink) {
+  const dc = new DrawContext(); dc.size = new Size(px, px); dc.opaque = false; dc.respectScreenScale = false;
+  const lw = px * 0.12, r = (px - lw) / 2, c = px / 2, f = Math.max(0, Math.min(1, frac));
+  dc.setLineWidth(lw); dc.setStrokeColor(track); dc.strokeEllipse(new Rect(lw / 2, lw / 2, px - lw, px - lw));
+  if (f > 0) {
+    const pts = [], steps = Math.max(2, Math.round(72 * f));
+    for (let i = 0; i <= steps; i++) { const a = -Math.PI / 2 + 2 * Math.PI * f * i / steps; pts.push(new Point(c + r * Math.cos(a), c + r * Math.sin(a))); }
+    const p = new Path(); p.addLines(pts);
+    dc.addPath(p); dc.setStrokeColor(new Color(fg)); dc.setLineWidth(lw); dc.strokePath();
+    dc.setFillColor(new Color(fg));
+    [pts[0], pts[pts.length - 1]].forEach(q => dc.fillEllipse(new Rect(q.x - lw / 2, q.y - lw / 2, lw, lw)));
+  }
+  dc.setFont(Font.heavySystemFont(px * 0.25)); dc.setTextColor(new Color(ink)); dc.setTextAlignedCenter();
+  dc.drawTextInRect(label, new Rect(0, c - px * 0.16, px, px * 0.34));
+  return dc.getImage();
+}
 function text(parent, str, size, weight, color, lines) {
   const t = parent.addText(String(str));
   t.font = weight === 'heavy' ? Font.heavySystemFont(size) : weight === 'bold' ? Font.boldSystemFont(size) : Font.mediumSystemFont(size);
-  t.textColor = new Color(color || C.ink);
+  t.textColor = typeof color === 'string' ? new Color(color) : color;
   t.lineLimit = lines || 1;
-  t.minimumScaleFactor = 0.7;
+  t.minimumScaleFactor = 0.6;
   return t;
 }
-function header(w, s) {
-  const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-  text(row, (s.label || 'Summit').toUpperCase(), 9.5, 'bold', C.accent);
-  row.addSpacer();
+function streakChip(parent, s, P) {
+  const row = parent.addStack(); row.layoutHorizontally(); row.centerAlignContent();
   const img = row.addImage(SFSymbol.named('flame.fill').image);
-  img.imageSize = new Size(11, 11); img.tintColor = new Color(s.lit ? C.flame : C.ink2);
+  img.imageSize = new Size(13, 13); img.tintColor = s.lit ? new Color(P === HERO ? INK : FLAME) : P.soft;
   row.addSpacer(3);
-  text(row, s.streak, 12, 'heavy', s.lit ? C.ink : C.ink2);
+  text(row, s.streak, 14, 'heavy', s.lit ? P.ink : P.soft);
 }
-function segments(parent, s, width) {
-  const row = parent.addStack(); row.layoutHorizontally(); row.spacing = 3;
-  const n = Math.max(s.total, 1), wEach = Math.max(4, (width - 3 * (n - 1)) / n);
-  for (let i = 0; i < n; i++) {
-    const seg = row.addStack(); seg.size = new Size(wEach, 6); seg.cornerRadius = 3;
-    const v = s.total ? s.tasks[i] : 0;
-    seg.backgroundColor = new Color(v >= 1 ? C.accent : v > 0 ? '#7d9e25' : C.dim);
-  }
-}
-function main(parent, s, width) {
-  if (!s.total) { text(parent, 'Free day', 20, 'heavy', C.ink); parent.addSpacer(2); text(parent, 'Check in and rest.', 12, 'medium', C.ink2); }
-  else if (!s.next) { text(parent, 'Day closed', 20, 'heavy', C.accent); parent.addSpacer(2); text(parent, trim(s.done) + ' of ' + s.total + ' done', 12, 'medium', C.ink2); }
-  else { text(parent, ('Next' + (s.next.at ? ' · ' + s.next.at : '') + (s.low ? ' · low day' : '')).toUpperCase(), 9, 'bold', C.ink2); parent.addSpacer(2); text(parent, s.next.title, 17, 'heavy', C.ink, 2); }
-  parent.addSpacer();
-  segments(parent, s, width);
-  parent.addSpacer(5);
-  text(parent, (s.total ? trim(s.done) + '/' + s.total + ' today' : 'No tasks') + ' · ' + trim(s.study) + '/' + s.studyTarget + ' h', 10.5, 'medium', C.ink2);
-  timer(parent, s);
+function topRow(w, s, P, left) {
+  const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
+  text(row, left.toUpperCase(), 10, 'bold', P === HERO ? P.soft : P.accent);
+  row.addSpacer();
+  streakChip(row, s, P);
 }
 // a live countdown to midnight, shown while there is still something to protect today
-function timer(parent, s) {
-  if (s.total ? !s.next : s.lit) return;
+function timer(parent, s, P, size) {
+  if (s.total ? !s.next : s.lit) return false;
   const n = new Date(), end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
   const row = parent.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-  text(row, 'DAY ENDS IN  ', 9, 'bold', C.flame);
-  const d = row.addDate(end); d.applyTimerStyle(); d.font = Font.heavySystemFont(12); d.textColor = new Color(C.flame);
+  text(row, 'DAY ENDS IN  ', Math.max(9, size - 4), 'bold', P.soft);
+  const d = row.addDate(end); d.applyTimerStyle(); d.font = Font.heavySystemFont(size); d.textColor = new Color(P.timer);
+  return true;
 }
-// one phrase a day, big. Used by the large widget, or any size with the widget parameter set to: quote
-function quoteView(w, s, fam) {
-  w.setPadding(18, 18, 16, 18);
-  header(w, s);
+function nextLabel(s) { return 'Next' + (s.next.at ? ' · ' + s.next.at : '') + (s.low ? ' · low day' : ''); }
+
+// while something is open: the bright card
+function heroSmall(w, s) {
+  w.setPadding(14, 14, 13, 14);
+  topRow(w, s, HERO, nextLabel(s));
+  w.addSpacer(5);
+  text(w, s.next.title, 19, 'heavy', HERO.ink, 3);
   w.addSpacer();
-  const list = s.quotes.length ? s.quotes : ['Motivation goes. Discipline is what stays.'];
-  const n = new Date(), day = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 864e5);
-  const parts = String(list[day % list.length]).split(' — ');
-  const q = text(w, parts[0], fam === 'large' ? 30 : fam === 'medium' ? 21 : 16, 'heavy', C.ink, fam === 'large' ? 7 : 4);
-  q.minimumScaleFactor = 0.5;
-  if (parts[1]) { w.addSpacer(6); text(w, parts[1], 12, 'bold', C.accent); }
-  w.addSpacer();
-  text(w, s.next ? 'Next: ' + s.next.title + (s.next.at ? ' · ' + s.next.at : '') : s.total ? 'Day closed' : 'Free day', 12, 'medium', C.ink2);
-  timer(w, s);
+  text(w, trim(s.done) + ' of ' + s.total + ' done', 11, 'bold', HERO.soft);
+  w.addSpacer(2);
+  timer(w, s, HERO, 14);
 }
-function stat(parent, name, value) {
-  text(parent, name.toUpperCase(), 8.5, 'bold', C.ink2);
-  text(parent, value, 15, 'heavy', C.ink);
-  parent.addSpacer(5);
+function heroMedium(w, s) {
+  w.setPadding(15, 17, 14, 15);
+  const row = w.addStack(); row.layoutHorizontally();
+  const left = row.addStack(); left.layoutVertically();
+  text(left, nextLabel(s).toUpperCase(), 10, 'bold', HERO.soft);
+  left.addSpacer(4);
+  text(left, s.next.title, 23, 'heavy', HERO.ink, 3);
+  left.addSpacer();
+  timer(left, s, HERO, 16);
+  row.addSpacer();
+  const right = row.addStack(); right.layoutVertically(); right.centerAlignContent();
+  const img = right.addImage(ring(s.total ? s.done / s.total : 0, trim(s.done) + '/' + s.total, 240, INK, HERO.track, INK));
+  img.imageSize = new Size(88, 88);
+  right.addSpacer(6);
+  streakChip(right, s, HERO);
+}
+// free day or day closed: the dark card with the phrase of the day
+function calm(w, s, fam) {
+  const closed = s.total > 0;
+  w.setPadding(14, fam === 'small' ? 14 : 17, 13, 15);
+  topRow(w, s, NIGHT, closed ? 'Day closed' : (s.label || 'Free day'));
+  w.addSpacer(fam === 'small' ? 6 : 8);
+  if (closed) { text(w, trim(s.done) + ' of ' + s.total + '. Done.', fam === 'small' ? 20 : 25, 'heavy', LIME); w.addSpacer(4); text(w, s.phrase, fam === 'small' ? 12 : 14, 'bold', NIGHT.ink, 3); }
+  else text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, 4);
+  w.addSpacer();
+  if (!timer(w, s, NIGHT, 14)) text(w, closed ? 'Log your hours, then stop.' : 'Checked in. Rest.', 11, 'bold', NIGHT.soft);
+}
+// the phrase, big, over the route for the year
+function phraseView(w, s, fam) {
+  if (fam !== 'large') { calmPhrase(w, s, fam); return; }
+  w.setPadding(20, 20, 16, 20);
+  topRow(w, s, NIGHT, s.label || 'Summit');
+  w.addSpacer(14);
+  text(w, s.phrase, 31, 'heavy', NIGHT.ink, 5);
+  if (s.by) { w.addSpacer(6); text(w, s.by, 13, 'bold', LIME); }
+  w.addSpacer(12);
+  text(w, s.next ? nextLabel(s) + ': ' + s.next.title : s.total ? 'Day closed. ' + trim(s.done) + ' of ' + s.total + '.' : 'Free day', 14, 'bold', s.next ? LIME : NIGHT.soft, 2);
+  w.addSpacer(3);
+  timer(w, s, NIGHT, 16);
+  w.addSpacer();
+}
+function calmPhrase(w, s, fam) {
+  w.setPadding(14, fam === 'small' ? 14 : 17, 13, 15);
+  topRow(w, s, NIGHT, s.label || 'Summit');
+  w.addSpacer(fam === 'small' ? 6 : 8);
+  text(w, s.phrase, fam === 'small' ? 17 : 22, 'heavy', NIGHT.ink, 4);
+  w.addSpacer();
+  if (s.next) text(w, nextLabel(s) + ': ' + s.next.title, 11, 'bold', LIME);
+  timer(w, s, NIGHT, 13);
+}
+function lockScreen(w, s, fam, problem) {
+  if (problem) { text(w, 'Summit: ' + problem, 12, 'bold', WHITE, 3); return; }
+  if (fam === 'accessoryCircular') { const img = w.addImage(ring(s.total ? s.done / s.total : 0, s.total ? trim(s.done) + '/' + s.total : String(s.streak), 180, WHITE, new Color(WHITE, 0.3), WHITE)); img.centerAlignImage(); return; }
+  if (fam === 'accessoryInline') { text(w, s.next ? nextLabel(s) + ': ' + s.next.title : s.total ? 'Day closed' : s.phrase, 12, 'bold', WHITE); return; }
+  text(w, s.next ? s.next.title : s.total ? 'Day closed' : s.phrase, 15, 'heavy', WHITE, 2);
+  const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
+  text(row, (s.total ? trim(s.done) + '/' + s.total : 'free') + ' · streak ' + s.streak + (s.next && s.next.at ? ' · ' + s.next.at : ''), 11, 'bold', WHITE);
 }
 function build(s, problem) {
-  const w = new ListWidget(), fam = config.widgetFamily || 'small';
+  const w = new ListWidget(), fam = config.widgetFamily || 'medium';
   if (APP_URL.indexOf('http') === 0) w.url = APP_URL;
-  if (fam.indexOf('accessory') === 0) {
-    if (problem) { text(w, 'Summit', 13, 'bold'); text(w, problem, 11, 'medium', C.ink, 2); return w; }
-    text(w, s.next ? s.next.title : s.total ? 'Day closed' : 'Free day', 14, 'heavy', C.ink, 2);
-    text(w, (s.total ? trim(s.done) + '/' + s.total : 'free') + ' · streak ' + s.streak + ' · ' + trim(s.study) + ' h', 11, 'medium');
-    return w;
-  }
-  const g = new LinearGradient(); g.colors = [new Color(C.top), new Color(C.bottom)]; g.locations = [0, 1];
-  w.backgroundGradient = g; w.setPadding(14, 14, 13, 14);
-  if (problem) { text(w, 'SUMMIT', 9.5, 'bold', C.accent); w.addSpacer(6); text(w, problem, 12, 'medium', C.ink2, 5); return w; }
-  if (fam === 'large' || String((typeof args !== 'undefined' && args.widgetParameter) || '').toLowerCase().indexOf('quote') >= 0) { quoteView(w, s, fam); return w; }
-  header(w, s); w.addSpacer(8);
-  if (fam === 'small') { main(w, s, 126); return w; }
-  const row = w.addStack(); row.layoutHorizontally();
-  const left = row.addStack(); left.layoutVertically(); left.size = new Size(170, 0); main(left, s, 166);
-  row.addSpacer(14);
-  const right = row.addStack(); right.layoutVertically();
-  stat(right, 'Study', trim(s.study) + ' / ' + s.studyTarget + ' h');
-  stat(right, 'Play', trim(s.play) + ' h');
-  stat(right, 'Moved', s.currency + fmt(s.moved));
-  text(right, 'LEASH LEVEL ' + s.level, 8.5, 'bold', C.accent);
+  if (fam.indexOf('accessory') === 0) { lockScreen(w, s, fam, problem); return w; }
+  if (problem) { w.backgroundImage = background(fam, NIGHT, 0); w.setPadding(16, 16, 16, 16); text(w, 'SUMMIT', 10, 'bold', LIME); w.addSpacer(6); text(w, problem, 13, 'bold', NIGHT.ink, 6); return w; }
+  const param = String((typeof args !== 'undefined' && args.widgetParameter) || '').toLowerCase();
+  if (fam === 'large' || param.indexOf('quote') >= 0) { w.backgroundImage = background(fam, NIGHT, s.route); phraseView(w, s, fam); return w; }
+  if (s.next) { w.backgroundImage = background(fam, HERO, s.route); if (fam === 'small') heroSmall(w, s); else heroMedium(w, s); return w; }
+  w.backgroundImage = background(fam, NIGHT, s.route); calm(w, s, fam);
   return w;
 }
 
@@ -201,5 +286,5 @@ else {
 const widget = build(summary, problem);
 widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 Script.setWidget(widget);
-if (!config.runsInWidget) { if (config.widgetFamily === 'large') await widget.presentLarge(); else if (config.widgetFamily === 'medium') await widget.presentMedium(); else await widget.presentSmall(); }
+if (!config.runsInWidget) { if (config.widgetFamily === 'large') await widget.presentLarge(); else if (config.widgetFamily === 'small') await widget.presentSmall(); else await widget.presentMedium(); }
 Script.complete();
