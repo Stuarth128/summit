@@ -105,7 +105,7 @@ function settingsSheet() {
   const when = s.last ? new Date(s.last).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'never';
   Sheet.open('Settings', `
     <h3>Appearance</h3><div class="seg">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(x => `<button class="${th === x[0] ? 'on' : ''}" data-act="theme" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
-    <h3>You</h3><div class="btnrow"><button class="btn" data-act="editProfile">Name and targets</button><button class="btn" data-act="editMoney">Money settings</button><button class="btn" data-act="editRules">Rules and low-day list</button></div>
+    <h3>You</h3><div class="btnrow"><button class="btn" data-act="editProfile">Name and targets</button><button class="btn" data-act="editMoney">Money settings</button><button class="btn" data-act="editRules">Rules, low-day list, phrases</button></div>
     <h3>Sync between devices</h3>
     ${c ? `<p class="fine">Connected to <b>${esc(c.owner)}/${esc(c.repo)}</b>. Last sync: ${when}.${s.error ? ' <span class="status crit">' + icon('x') + ' ' + esc(s.error) + '</span>' : ''}</p><div class="btnrow"><button class="btn primary" data-act="syncNow">Sync now</button><button class="btn" data-act="syncSetup">Change</button><button class="btn danger" data-act="syncOff">Disconnect</button></div>`
       : '<p class="fine">Progress stays on this device. Connect a private GitHub repository to share it between your Mac and iPhone.</p><div class="btnrow"><button class="btn primary" data-act="syncSetup">Connect</button></div>'}
@@ -203,8 +203,8 @@ const Forms = {
       v => { const o = Object.assign({}, Store.get('meta:money', {}), { surplus: v.surplus || 0, cushionTarget: v.cushionTarget || 0, variableBudget: v.variableBudget || 0, paydays: String(v.pd).split(/[^0-9]+/).filter(Boolean).map(Number) }); if (!o.paydays.length) o.paydays = [15, 30]; Store.set('meta:gridCredit', v.credit || 0, true); Store.set('meta:money', o); });
   },
   rules() {
-    Sheet.form('Rules and low-day list', [{ k: 'rule', label: 'Approval rule', type: 'textarea' }, { k: 'low', label: 'Low-day protocol, one line each', type: 'textarea' }], { rule: Store.get('meta:firmRule', ''), low: (Store.get('meta:lowday', []) || []).join('\n') },
-      v => { Store.set('meta:firmRule', v.rule, true); Store.set('meta:lowday', v.low.split('\n').map(x => x.trim()).filter(Boolean)); });
+    Sheet.form('Rules and low-day list', [{ k: 'rule', label: 'Approval rule', type: 'textarea' }, { k: 'low', label: 'Low-day protocol, one line each', type: 'textarea' }, { k: 'quotes', label: 'Widget phrases, one line each', type: 'textarea' }], { rule: Store.get('meta:firmRule', ''), low: (Store.get('meta:lowday', []) || []).join('\n'), quotes: (Store.get('meta:quotes', []) || []).join('\n') },
+      v => { Store.set('meta:firmRule', v.rule, true); Store.set('meta:quotes', v.quotes.split('\n').map(x => x.trim()).filter(Boolean), true); Store.set('meta:lowday', v.low.split('\n').map(x => x.trim()).filter(Boolean)); });
   },
   sync() {
     const c = Sync.cfg() || { branch: 'main' };
@@ -360,6 +360,12 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (UI.date !== D.today() && UI._day !== D.today()) { UI.date = D.today(); } UI._day = D.today(); Sync.run(); render('nav'); } else if (Sync.cfg()) Sync.run(); });
 Store.on(why => { if (why === 'sync') { if (UI.tab === 'more' && Store.hasPlan()) render('nav'); return; } render(why); Sheet.refresh(); if (why === 'set') Sync.soon(); });
 try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) { /* older browsers */ }
+
+setInterval(() => {
+  const el = document.getElementById('cd'), line = document.getElementById('cdline');
+  if (el) { el.textContent = cdText(); if (line) line.classList.toggle('urgent', line.dataset.safe !== '1' && dayLeft() < 3 * 3600); }
+  if (UI._day && D.today() !== UI._day) { if (UI.date === UI._day) UI.date = D.today(); UI._day = D.today(); if (Store.hasPlan() && !typing()) render('nav'); }
+}, 1000);
 
 (function start() {
   applyTheme();

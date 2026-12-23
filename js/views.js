@@ -5,6 +5,13 @@ const Views = {};
 const backBtn = () => `<button class="iconbtn back" data-act="tab" data-tab="more" aria-label="Back to More">${icon('left')}</button>`;
 const fmtTime = at => { if (!at) return ''; const p = at.split(':').map(Number); return ((p[0] + 11) % 12 + 1) + (p[1] ? ':' + String(p[1]).padStart(2, '0') : '') + (p[0] < 12 ? ' am' : ' pm'); };
 
+/* time left until the day ends at midnight, as h:mm:ss */
+function dayLeft() { const n = new Date(), end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return Math.max(0, Math.floor((end - n) / 1000)); }
+function cdText() { const s = dayLeft(); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function countdownLine(openN, touched) {
+  const safe = !openN && touched, urgent = !safe && dayLeft() < 3 * 3600;
+  return '<div class="cdline' + (safe ? ' safe' : '') + (urgent ? ' urgent' : '') + '" id="cdline" data-safe="' + (safe ? 1 : 0) + '">' + icon(safe ? 'check' : 'clock') + '<span>' + (safe ? 'Streak safe. Day ends in' : openN ? openN + ' open. Day ends in' : 'Check in. Day ends in') + '</span><b id="cd">' + cdText() + '</b></div>';
+}
 function dateNav(date, act, label) {
   return `<div class="datenav"><button class="iconbtn" data-act="${act}" data-d="-1" aria-label="Previous">${icon('left')}</button><div><b>${esc(label)}</b></div><button class="iconbtn" data-act="${act}" data-d="1" aria-label="Next">${icon('right')}</button></div>`;
 }
@@ -62,6 +69,7 @@ Views.today = () => {
     <button class="iconbtn sm" data-act="todayNav" data-d="1" aria-label="Next day">${icon('right')}</button></div>
   ${d !== t ? '<button class="link center" data-act="backToday">Back to today</button>' : ''}
   ${hero}
+  ${d === t ? countdownLine(open.length, st.today) : ''}
   ${open.length > 1 ? '<section><h4 class="lbl">Up next</h4><ul class="queue">' + open.slice(1).map(x => qRow(x, d)).join('') + '</ul></section>' : ''}
   ${done.length ? '<details class="donebox"><summary>Done · ' + done.length + '</summary><ul class="queue">' + done.map(x => qRow(x, d)).join('') + '</ul></details>' : ''}
   <section><h4 class="lbl">Check in</h4><div class="checkin">${checks.map(h => { const on = !!P.hv(d, h.id); return `<button class="ci ${on ? 'on' : ''}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(h.name)}" data-tip="${esc(h.name)}"><i>${icon(on ? 'check' : (h.icon || 'check'))}</i><span>${esc(h.short || h.name)}</span></button>`; }).join('')}</div></section>

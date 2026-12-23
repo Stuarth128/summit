@@ -521,3 +521,13 @@ textarea { resize: vertical; line-height: 1.4; }
 ol.steps { margin: 12px 0 4px; padding: 0; list-style: none; counter-reset: st; display: grid; gap: 10px; }
 ol.steps li { counter-increment: st; position: relative; padding-left: 38px; min-height: 26px; font-size: 14.5px; }
 ol.steps li::before { content: counter(st); position: absolute; left: 0; top: -2px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font: 800 13px var(--round); }
+.cdline { display: flex; align-items: center; gap: 10px; padding: 13px 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.cdline span { flex: 1; color: var(--ink2); font: 700 13.5px var(--round); }
+.cdline b { font: 800 20px var(--round); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.cdline .ic { color: var(--ink2); }
+.cdline.safe b { color: var(--ink2); }
+.cdline.safe .ic { color: var(--good-ink); }
+.cdline.urgent { border-color: var(--crit); background: color-mix(in srgb, var(--crit) 12%, var(--card)); animation: throb 1.6s ease-in-out infinite; }
+.cdline.urgent b, .cdline.urgent .ic { color: var(--crit-ink); }
+.cdline.urgent span { color: var(--ink); }
+@keyframes throb { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--crit) 45%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }

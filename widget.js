@@ -1,7 +1,8 @@
 // Summit widget for the free Scriptable app (iPhone).
 // It reads your plan and your progress from your private repository and works out today by itself,
 // so it is right even on a day you have not opened the app yet.
-// Sizes: small, medium, and the rectangular Lock Screen widget.
+// Sizes: small, medium, and the rectangular Lock Screen widget. Large shows one phrase a day;
+// so does any size if you set the widget's Parameter to: quote
 // The Summit app fills in the four values below when you copy this script from More > Widget.
 
 const OWNER = '__OWNER__';
@@ -83,7 +84,7 @@ function summarise(plan, state) {
     label, tasks: tasks.map(t => doneOf(t)), total: tasks.length, done: tasks.reduce((s, t) => s + doneOf(t), 0),
     next: next ? { title: low && next.low ? next.low : next.title, at: clock(next.at) } : null, low,
     streak, lit: !!seen[today], study: weekSum('h-study'), studyTarget: profile.studyTarget || 8, play: weekSum('h-game'),
-    moved, currency: profile.currency || '', level: (data['meta:leash'] || {}).level || 1
+    moved, currency: profile.currency || '', level: (data['meta:leash'] || {}).level || 1, quotes: Array.isArray(data['meta:quotes']) ? data['meta:quotes'] : []
   };
 }
 
@@ -117,11 +118,35 @@ function segments(parent, s, width) {
 function main(parent, s, width) {
   if (!s.total) { text(parent, 'Free day', 20, 'heavy', C.ink); parent.addSpacer(2); text(parent, 'Check in and rest.', 12, 'medium', C.ink2); }
   else if (!s.next) { text(parent, 'Day closed', 20, 'heavy', C.accent); parent.addSpacer(2); text(parent, trim(s.done) + ' of ' + s.total + ' done', 12, 'medium', C.ink2); }
-  else { text(parent, ('Next' + (s.next.at ? ' · ' + s.next.at : '') + (s.low ? ' · low day' : '')).toUpperCase(), 9, 'bold', C.ink2); parent.addSpacer(2); text(parent, s.next.title, 17, 'heavy', C.ink, 3); }
+  else { text(parent, ('Next' + (s.next.at ? ' · ' + s.next.at : '') + (s.low ? ' · low day' : '')).toUpperCase(), 9, 'bold', C.ink2); parent.addSpacer(2); text(parent, s.next.title, 17, 'heavy', C.ink, 2); }
   parent.addSpacer();
   segments(parent, s, width);
   parent.addSpacer(5);
   text(parent, (s.total ? trim(s.done) + '/' + s.total + ' today' : 'No tasks') + ' · ' + trim(s.study) + '/' + s.studyTarget + ' h', 10.5, 'medium', C.ink2);
+  timer(parent, s);
+}
+// a live countdown to midnight, shown while there is still something to protect today
+function timer(parent, s) {
+  if (s.total ? !s.next : s.lit) return;
+  const n = new Date(), end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+  const row = parent.addStack(); row.layoutHorizontally(); row.centerAlignContent();
+  text(row, 'DAY ENDS IN  ', 9, 'bold', C.flame);
+  const d = row.addDate(end); d.applyTimerStyle(); d.font = Font.heavySystemFont(12); d.textColor = new Color(C.flame);
+}
+// one phrase a day, big. Used by the large widget, or any size with the widget parameter set to: quote
+function quoteView(w, s, fam) {
+  w.setPadding(18, 18, 16, 18);
+  header(w, s);
+  w.addSpacer();
+  const list = s.quotes.length ? s.quotes : ['Motivation goes. Discipline is what stays.'];
+  const n = new Date(), day = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 864e5);
+  const parts = String(list[day % list.length]).split(' — ');
+  const q = text(w, parts[0], fam === 'large' ? 30 : fam === 'medium' ? 21 : 16, 'heavy', C.ink, fam === 'large' ? 7 : 4);
+  q.minimumScaleFactor = 0.5;
+  if (parts[1]) { w.addSpacer(6); text(w, parts[1], 12, 'bold', C.accent); }
+  w.addSpacer();
+  text(w, s.next ? 'Next: ' + s.next.title + (s.next.at ? ' · ' + s.next.at : '') : s.total ? 'Day closed' : 'Free day', 12, 'medium', C.ink2);
+  timer(w, s);
 }
 function stat(parent, name, value) {
   text(parent, name.toUpperCase(), 8.5, 'bold', C.ink2);
@@ -140,6 +165,7 @@ function build(s, problem) {
   const g = new LinearGradient(); g.colors = [new Color(C.top), new Color(C.bottom)]; g.locations = [0, 1];
   w.backgroundGradient = g; w.setPadding(14, 14, 13, 14);
   if (problem) { text(w, 'SUMMIT', 9.5, 'bold', C.accent); w.addSpacer(6); text(w, problem, 12, 'medium', C.ink2, 5); return w; }
+  if (fam === 'large' || String((typeof args !== 'undefined' && args.widgetParameter) || '').toLowerCase().indexOf('quote') >= 0) { quoteView(w, s, fam); return w; }
   header(w, s); w.addSpacer(8);
   if (fam === 'small') { main(w, s, 126); return w; }
   const row = w.addStack(); row.layoutHorizontally();
@@ -175,5 +201,5 @@ else {
 const widget = build(summary, problem);
 widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 Script.setWidget(widget);
-if (!config.runsInWidget) { if (config.widgetFamily === 'medium') await widget.presentMedium(); else await widget.presentSmall(); }
+if (!config.runsInWidget) { if (config.widgetFamily === 'large') await widget.presentLarge(); else if (config.widgetFamily === 'medium') await widget.presentMedium(); else await widget.presentSmall(); }
 Script.complete();
