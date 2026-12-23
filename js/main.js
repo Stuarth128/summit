@@ -9,6 +9,15 @@ const KINDS = [['approval', 'Approval'], ['shipped', 'Shipped improvement'], ['r
 
 W.manual = g => { const p = Number(g.progress) || 0; return `<div class="w-manual">${meter(p, 's1', p + '%')}<div class="stepper wide"><button data-act="goalStep" data-id="${esc(g.id)}" data-d="-10" aria-label="Less">−</button><output>${p}%</output><button data-act="goalStep" data-id="${esc(g.id)}" data-d="10" aria-label="More">+</button></div></div>`; };
 
+/* push notifications: this device's subscription is saved with the synced data, where the scheduled sender finds it */
+const Push = {
+  supported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  id() { let id = ''; try { id = localStorage.getItem('summit.device') || ''; if (!id) { id = Store.uid(); localStorage.setItem('summit.device', id); } } catch (e) { id = 'device'; } return id; },
+  key() { return (Store.get('meta:push', {}) || {}).publicKey || ''; },
+  on() { try { return !!Store.get('push:' + Push.id()) && Push.supported() && Notification.permission === 'granted'; } catch (e) { return false; } },
+  bytes(b64) { const pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); const out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; },
+  badge() { try { if (!navigator.setAppBadge) return; const t = D.today(), n = P.tasksOn(t).filter(x => !(P.done(t, x.id) > 0)).length; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { /* not allowed here */ }); } catch (e) { /* no badge support */ } }
+};
 let widgetCode = '';
 function copyText(text, okMsg) {
   const fallback = () => { /* older browsers: select from a hidden field */
@@ -28,6 +37,7 @@ function render(why) {
   if (why && why !== 'set' && why !== 'nav' && typing()) { pendingRender = true; return; }
   v.innerHTML = (Views[UI.tab] || Views.today)();
   v.dataset.tab = UI.tab;
+  Push.badge();
   const active = TABS.some(t => t[0] === UI.tab) ? UI.tab : 'more';
   nav.querySelectorAll('button[data-tab]').forEach(b => { const on = b.dataset.tab === active; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
@@ -297,6 +307,34 @@ const Actions = {
   },
   copyWidget() { if (!widgetCode) { toast('Still loading the script. Tap again in a second.'); return; } copyText(widgetCode, 'Widget script copied. Paste it into Scriptable.'); },
   copyToken() { const c = Sync.cfg(); if (c && c.token) copyText(c.token, 'Token copied. Paste it into Scriptable.'); },
+  pushSetup() {
+    const on = Push.on();
+    Sheet.open('Nudges', '<p class="fine">Push notifications that do not give up. They read your plan, so they know what is still open.</p>' +
+      '<ul class="rules"><li>A morning brief with the first move of the day.</li><li>A heads-up before each timed block.</li><li>A follow-up when a block slips, and a last call an hour later.</li><li>A streak rescue before midnight, twice.</li><li>A different tone after days of silence.</li><li>"Day closed" when you finish everything.</li></ul>' +
+      '<p class="status ' + (on ? 'good' : 'warn') + '">' + icon(on ? 'check' : 'bell') + (on ? 'On for this device' : 'Off for this device') + '</p>' +
+      '<div class="btnrow">' + (on ? '<button class="btn danger" data-act="pushOff">Turn off on this device</button>' : '<button class="btn primary big" data-act="pushOn">Turn on nudges</button>') + '</div>' +
+      '<p class="fine">On an iPhone this only works in the app opened from its Home Screen icon. They arrive within about 20 minutes of the moment, from 6 am to 1 am.</p>', { noFocus: true });
+  },
+  pushOn() {
+    if (!Push.supported()) { toast('Open Summit from its Home Screen icon. Notifications only work in the installed app.'); return; }
+    if (!Sync.cfg()) { toast('Connect sync first. The sender reads your private repository.'); return; }
+    const key = Push.key();
+    if (!key) { toast('The notification key has not arrived yet. Sync once, then try again.'); Sync.run(); return; }
+    let asked;
+    try { asked = Notification.requestPermission(); } catch (e) { toast('This browser cannot ask for notifications.'); return; }
+    Promise.resolve(asked).then(p => {
+      if (p !== 'granted') { toast('Notifications are blocked. Allow them for Summit in the iPhone Settings app.'); return null; }
+      return navigator.serviceWorker.ready.then(reg => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Push.bytes(key) })).then(sub => {
+        Store.set('push:' + Push.id(), { sub: sub.toJSON(), device: (navigator.platform || 'device'), added: new Date().toISOString() });
+        Sync.run(); toast('Nudges are on.'); Actions.pushSetup();
+      });
+    }).catch(e => toast('Could not turn on nudges: ' + ((e && e.message) || e)));
+  },
+  pushOff() {
+    const done = () => { Store.del('push:' + Push.id()); Sync.run(); toast('Nudges are off on this device.'); Actions.pushSetup(); };
+    if (!Push.supported()) { done(); return; }
+    navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => sub ? sub.unsubscribe() : null).then(done, done);
+  },
   exportData() { download('summit-backup-' + D.today() + '.json', JSON.stringify({ format: 'summit-backup', saved: new Date().toISOString(), kv: Store.all() })); }
 };
 const Changes = {
