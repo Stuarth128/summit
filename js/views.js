@@ -12,6 +12,8 @@ function countdownLine(openN, touched) {
   const safe = !openN && touched, urgent = !safe && dayLeft() < 3 * 3600;
   return '<div class="cdline' + (safe ? ' safe' : '') + (urgent ? ' urgent' : '') + '" id="cdline" data-safe="' + (safe ? 1 : 0) + '">' + icon(safe ? 'check' : 'clock') + '<span>' + (safe ? 'Streak safe. Day ends in' : openN ? openN + ' open. Day ends in' : 'Check in. Day ends in') + '</span><b id="cd">' + cdText() + '</b></div>';
 }
+function fxText(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); }
+function fmtMins(m) { return m < 60 ? m + ' min' : (Math.round(m / 6) / 10) + ' h'; }
 function dateNav(date, act, label) {
   return `<div class="datenav"><button class="iconbtn" data-act="${act}" data-d="-1" aria-label="Previous">${icon('left')}</button><div><b>${esc(label)}</b></div><button class="iconbtn" data-act="${act}" data-d="1" aria-label="Next">${icon('right')}</button></div>`;
 }
@@ -49,16 +51,27 @@ Views.today = () => {
   let hero;
   if (!ts.length) hero = `<section class="now free"><p class="now-tag">Free day</p><h2>Nothing scheduled.</h2><p class="now-note">Check in below and rest. That is the plan.</p></section>`;
   else if (!now) hero = `<section class="now closed"><p class="now-tag">Day closed</p><h2>${ts.length} of ${ts.length}. Done.</h2><p class="now-note">${st.n > 1 ? st.n + ' days in a row. ' : ''}Log your hours, then stop.</p></section>`;
+  else if (d === t && P.focus(d, now.id)) {
+    const f = P.focus(d, now.id), left = P.focusLeft(f), useLow = low && now.low, ends = new Date(f.start + f.mins * 60000), credit = P.focusCredit(f);
+    hero = `<section class="now running ${left ? '' : 'over'} grp-${esc(now.group || 'life')}" id="fxcard">
+      <div class="now-top"><p class="now-tag"><i></i>${left ? 'In block · ends ' + fmtTime(ends.getHours() + ':' + ends.getMinutes()) : 'Block done'}</p></div>
+      <h2>${esc(useLow ? now.low : now.title)}</h2>
+      <div class="fx"><b id="fx">${left ? fxText(left) : 'Time.'}</b><div class="fxbar"><i id="fxbar" style="width:${Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1)}%"></i></div></div>
+      <div class="now-actions"><button class="btn big" data-act="doneNow" data-id="${esc(now.id)}" data-date="${d}" data-v="${useLow ? 0.5 : 1}">${icon('check')} ${left ? 'Finish' : 'Done' + (credit ? ' · ' + fmtMins(credit) : '')}</button>
+        <button class="btn big quiet" data-act="focusStop">${left ? 'Cancel' : 'Discard'}</button></div>
+      <p class="now-alt">${left ? 'Finishing early banks the time you did.' : 'The block is over. Tap Done to bank it.'}</p></section>`;
+  }
   else {
-    const useLow = low && now.low;
+    const useLow = low && now.low, mins = P.blockMins(now), block = !!(now.mins || now.link === 'study'), live = d === t;
+    const doneBtn = cls => `<button class="btn big ${cls}" data-act="doneNow" data-id="${esc(now.id)}" data-date="${d}" data-v="${useLow ? 0.5 : 1}">${icon('check')} Done</button>`;
+    const startBtn = cls => `<button class="btn big ${cls}" data-act="focusStart" data-id="${esc(now.id)}" data-date="${d}" data-mins="${mins}">${icon('play')} ${cls ? fmtMins(mins) : 'Start · ' + fmtMins(mins)}</button>`;
     hero = `<section class="now grp-${esc(now.group || 'life')}">
       <div class="now-top"><p class="now-tag"><i></i>${esc(GROUPS[now.group] || 'Next')}${now.at ? ' · ' + fmtTime(now.at) : ''}${open.length > 1 ? ' · ' + open.length + ' left' : ' · last one'}</p>
         <button class="iconbtn sm" data-act="editTask" data-id="${esc(now.id)}" aria-label="Edit">${icon('edit')}</button></div>
       <h2>${esc(useLow ? now.low : now.title)}</h2>
       ${useLow ? '<p class="now-note">Low-energy version. It keeps the streak and counts half.</p>' : now.note ? '<p class="now-note">' + esc(now.note) + '</p>' : ''}
-      <div class="now-actions"><button class="btn big" data-act="doneNow" data-id="${esc(now.id)}" data-date="${d}" data-v="${useLow ? 0.5 : 1}">${icon('check')} Done</button>
-        ${now.low && !low ? '<button class="btn big quiet" data-act="doneNow" data-id="' + esc(now.id) + '" data-date="' + d + '" data-v="0.5">Short version</button>' : ''}</div>
-      ${now.low && !low ? '<p class="now-alt">Short version: ' + esc(now.low) + '</p>' : ''}</section>`;
+      <div class="now-actions">${!live ? doneBtn('') : block ? startBtn('') + doneBtn('quiet') : doneBtn('') + startBtn('quiet')}</div>
+      ${now.low && !low ? '<button class="now-alt tap" data-act="doneNow" data-id="' + esc(now.id) + '" data-date="' + d + '" data-v="0.5"><b>Short version instead</b> ' + esc(now.low) + '</button>' : ''}</section>`;
   }
   return `<header class="t-head"><div><p class="eyebrow">${esc(P.label(d) || D.fmt(d, { month: 'long', year: 'numeric' }))}</p><h1>${title}</h1><p class="t-sub">${D.fmt(d, { weekday: 'short', month: 'short', day: 'numeric' })}</p></div>
     <div class="t-tools"><span class="pill streak ${st.today ? 'lit' : ''}" data-tip="Days in a row you showed up">${icon('flame')}<b>${st.n}</b></span>

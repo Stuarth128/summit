@@ -115,9 +115,20 @@ const Sync = (() => {
     if (!r.ok) throw new Error('GitHub answered ' + r.status + ' saving ' + path);
     return (await r.json()).content.sha;
   }
+  function parseInbox(text) {
+    const o = {};
+    String(text || '').split('\n').forEach(line => {
+      line = line.trim(); if (!line) return;
+      try { const r = JSON.parse(line); if (r && typeof r.k === 'string' && r.t > 0 && (!o[r.k] || r.t >= o[r.k][0])) o[r.k] = [r.t, r.v === undefined ? null : r.v]; } catch (e) { /* skip a damaged line */ }
+    });
+    return o;
+  }
   async function once() {
     const plan = await getFile('plan.json');
     if (plan) { const p = JSON.parse(plan.text); if (p && p.items) Store.seed(p.items); }
+    /* things reported from outside the app (for example by Claude on a computer) arrive as one line each */
+    const inbox = await getFile('inbox.jsonl');
+    if (inbox) Store.merge(parseInbox(inbox.text));
     const st = await getFile('state.json');
     const remote = st ? (JSON.parse(st.text).kv || {}) : {};
     const m = Store.merge(remote);
@@ -175,7 +186,7 @@ const P = {
     if (r.dom) { const last = D.lastDom(d.getFullYear(), d.getMonth() + 1); return r.dom.some(x => Math.min(x, last) === d.getDate()); }
     return !!r.daily;
   },
-  tasksOn(date) { return Store.list('task:').filter(t => P.matches(t, date)); },
+  tasksOn(date) { return Store.list('task:').filter(t => P.matches(t, date) && !Store.get('skip:' + date + ':' + t.id)); },
   done(date, id) { return Store.get('done:' + date + ':' + id, 0); },
   dayScore(date) {
     const ts = P.tasksOn(date); let done = 0;
@@ -210,6 +221,11 @@ const P = {
     }
     return n;
   },
+  /* a focus block: one timer at a time, remembered by its start so it survives closing the app */
+  blockMins(t) { return Number(t && t.mins) || (t && t.link === 'study' ? 90 : 25); },
+  focus(date, id) { const f = Store.get('focus:now'); return f && f.start && f.date === date && (id == null || f.id === id) ? f : null; },
+  focusLeft(f) { return Math.max(0, Math.ceil((f.start + f.mins * 60000 - Date.now()) / 1000)); },
+  focusCredit(f) { return Math.min(f.mins, Math.round((Date.now() - f.start) / 60000 / 5) * 5); },
   goalTitle(id) { const g = Store.get('goal:' + id); return g ? g.title : ''; },
   energy(date) { return Store.get('energy:' + date, 'normal'); }
 };

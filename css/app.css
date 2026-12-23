@@ -531,3 +531,15 @@ ol.steps li::before { content: counter(st); position: absolute; left: 0; top: -2
 .cdline.urgent b, .cdline.urgent .ic { color: var(--crit-ink); }
 .cdline.urgent span { color: var(--ink); }
 @keyframes throb { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--crit) 45%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+
+/* ---------- focus timer on the main card ---------- */
+.now-alt.tap { text-align: left; background: none; border: 0; padding: 4px 0 0; font: inherit; font-size: 12.5px; color: var(--hero-ink2); cursor: pointer; position: relative; z-index: 1; }
+.now-alt.tap b { color: var(--hero-ink); text-decoration: underline; text-underline-offset: 3px; margin-right: 4px; }
+.fx { display: grid; gap: 10px; margin: 2px 0 4px; }
+.fx b { font: 800 68px/1 var(--round); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.fxbar { height: 8px; border-radius: 8px; background: var(--hero-line); overflow: hidden; }
+.fxbar i { display: block; height: 100%; border-radius: 8px; background: var(--hero-ink); transition: width 1s linear; }
+.now.running .now-tag i { animation: blink 1.4s ease-in-out infinite; }
+.now.running.over .fx b { font-size: 54px; }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .fxbar i { transition: none; } .now.running .now-tag i { animation: none; } }

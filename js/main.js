@@ -41,13 +41,16 @@ function render(why) {
   const active = TABS.some(t => t[0] === UI.tab) ? UI.tab : 'more';
   nav.querySelectorAll('button[data-tab]').forEach(b => { const on = b.dataset.tab === active; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
-function complete(id, date, val) {
+function complete(id, date, val, mins) {
   const t = Store.get('task:' + id) || {};
+  const study = t.link === 'study' || (mins > 0 && t.group === 'study');
+  if (study && mins > 0) { const k = 'h:' + date + ':h-study'; Store.set(k, Math.round(((Number(Store.get(k, 0)) || 0) + mins / 60) * 100) / 100, true); }
   Store.set('done:' + date + ':' + id, val);
   try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics here */ }
   const ts = P.tasksOn(date);
   if (ts.length && !ts.some(x => !(P.done(date, x.id) > 0))) celebrate();
-  if (t.link === 'study') Sheet.open('How long was it?', '<div class="pillgrid">' + [0.5, 1, 1.5, 2, 3, 3.5].map(h => '<button class="btn big" data-act="logHours" data-date="' + date + '" data-h="' + h + '">' + h + ' h</button>').join('') + '</div><p class="fine">Adds to the study hours for this day.</p><div class="btnrow"><button class="btn quiet" data-act="closeSheet">Skip</button></div>', { noFocus: true });
+  if (study && mins > 0) toast(fmtMins(mins) + ' banked. ' + num(P.weekSum('h-study', D.monday(date))) + ' study hours this week.');
+  else if (t.link === 'study') Sheet.open('How long was it?', '<div class="pillgrid">' + [0.5, 1, 1.5, 2, 3, 3.5].map(h => '<button class="btn big" data-act="logHours" data-date="' + date + '" data-h="' + h + '">' + h + ' h</button>').join('') + '</div><p class="fine">Adds to the study hours for this day.</p><div class="btnrow"><button class="btn quiet" data-act="closeSheet">Skip</button></div>', { noFocus: true });
   else if (t.link === 'move') Forms.move();
   else if (t.link === 'ledger') Forms.ledger(null, 'report', date);
   else if (t.link === 'balance') Forms.balance();
@@ -132,11 +135,11 @@ const Forms = {
   task(id, date) {
     const t = id ? Store.get('task:' + id) : { group: 'study', rule: { date: date || UI.date } };
     const r = t.rule || {}, vals = Object.assign({}, t, { when: r.date ? 'once' : r.dow ? 'weekly' : r.dom ? 'monthly' : 'daily', date: r.date || t.from || date || UI.date, days: r.dow || [], dom: (r.dom || []).join(', ') });
-    Sheet.form(id ? 'Edit task' : 'New task', [{ k: 'title', label: 'Task' }, { k: 'note', label: 'Detail (optional)' }, { k: 'at', label: 'Time (optional)', type: 'time' }, { k: 'low', label: 'Short version for low days', hint: 'What still counts on a bad day. It scores half.' }, { k: 'group', label: 'Group', type: 'select', options: Object.keys(GROUPS).map(k => [k, GROUPS[k]]) }, { k: 'goal', label: 'Linked goal', type: 'select', options: goalOptions() },
+    Sheet.form(id ? 'Edit task' : 'New task', [{ k: 'title', label: 'Task' }, { k: 'note', label: 'Detail (optional)' }, { k: 'at', label: 'Time (optional)', type: 'time' }, { k: 'mins', label: 'Block length in minutes (optional)', type: 'number', hint: 'The timer on the card runs this long.' }, { k: 'low', label: 'Short version for low days', hint: 'What still counts on a bad day. It scores half.' }, { k: 'group', label: 'Group', type: 'select', options: Object.keys(GROUPS).map(k => [k, GROUPS[k]]) }, { k: 'goal', label: 'Linked goal', type: 'select', options: goalOptions() },
       { k: 'when', label: 'Repeats', type: 'select', options: [['once', 'Once, on the date below'], ['weekly', 'Every week on the chosen days'], ['monthly', 'Every month on the dates below'], ['daily', 'Every day']] }, { k: 'date', label: 'Date, or first day if it repeats', type: 'date' }, { k: 'days', label: 'Days of the week', type: 'days' }, { k: 'dom', label: 'Days of the month', placeholder: '15, 30' }], vals,
       v => {
         if (!v.title) return;
-        const o = { title: v.title, note: v.note, low: v.low, group: v.group, goal: v.goal, at: v.at || undefined, link: t.link };
+        const o = { title: v.title, note: v.note, low: v.low, group: v.group, goal: v.goal, at: v.at || undefined, mins: v.mins || undefined, link: t.link };
         if (v.when === 'once') o.rule = { date: v.date || UI.date };
         else { o.from = v.date || D.today(); o.rule = v.when === 'weekly' ? { dow: v.days.length ? v.days : [D.parse(o.from).getDay()] } : v.when === 'monthly' ? { dom: String(v.dom).split(/[^0-9]+/).filter(Boolean).map(Number) } : { daily: true }; }
         Store.set('task:' + (id || 'u' + Store.uid()), o);
@@ -221,7 +224,13 @@ const Actions = {
   backToday() { UI.date = D.today(); render('nav'); },
   theme(el) { try { localStorage.setItem('summit.theme', el.dataset.v); } catch (e) { /* not saved */ } applyTheme(); settingsSheet(); },
   gotoGoal(el) { const id = el.dataset.id, b = goalSheet(id); if (b) Sheet.open(b.title, b.body, { base: () => goalSheet(id), noFocus: true }); },
-  doneNow(el) { const card = el.closest('.now'), id = el.dataset.id, d = el.dataset.date, v = Number(el.dataset.v) || 1; if (card) card.classList.add('pop'); setTimeout(() => complete(id, d, v), card ? 180 : 0); },
+  doneNow(el) {
+    const card = el.closest('.now'), id = el.dataset.id, d = el.dataset.date, v = Number(el.dataset.v) || 1, f = P.focus(d, id), mins = f ? P.focusCredit(f) : 0;
+    if (card) card.classList.add('pop');
+    setTimeout(() => { if (f) Store.set('focus:now', null, true); complete(id, d, v, mins); }, card ? 180 : 0);
+  },
+  focusStart(el) { Store.set('focus:now', { id: el.dataset.id, date: el.dataset.date, start: Date.now(), mins: Number(el.dataset.mins) || 25 }); Sync.run(); },
+  focusStop() { Store.del('focus:now'); toast('Timer stopped. Nothing was logged.'); },
   logHours(el) { const k = 'h:' + el.dataset.date + ':h-study', v = (Number(Store.get(k, 0)) || 0) + Number(el.dataset.h); Sheet.close(); Store.set(k, v); toast(num(P.weekSum('h-study', D.monday(el.dataset.date))) + ' study hours this week.'); },
   pickDay(el) { UI.pdate = el.dataset.date; render('nav'); },
   quickAdd() {
@@ -364,6 +373,15 @@ try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change
 setInterval(() => {
   const el = document.getElementById('cd'), line = document.getElementById('cdline');
   if (el) { el.textContent = cdText(); if (line) line.classList.toggle('urgent', line.dataset.safe !== '1' && dayLeft() < 3 * 3600); }
+  const fx = document.getElementById('fx'), card = document.getElementById('fxcard');
+  if (fx && card && !card.classList.contains('over')) {
+    const f = P.focus(D.today());
+    if (f) {
+      const left = P.focusLeft(f);
+      if (left) { fx.textContent = fxText(left); const bar = document.getElementById('fxbar'); if (bar) bar.style.width = Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1) + '%'; }
+      else { render('nav'); toast('Block done. Tap Done to bank it.'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { /* no haptics here */ } }
+    }
+  }
   if (UI._day && D.today() !== UI._day) { if (UI.date === UI._day) UI.date = D.today(); UI._day = D.today(); if (Store.hasPlan() && !typing()) render('nav'); }
 }, 1000);
 

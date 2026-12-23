@@ -1,4 +1,4 @@
-// Summit widget for the free Scriptable app (iPhone). Version 2.
+// Summit widget for the free Scriptable app (iPhone). Version 3.
 // It reads your plan and your progress from your private repository and works out today by itself.
 //
 // What each size shows:
@@ -62,13 +62,18 @@ function matches(t, date) {
   if (r.dom) { const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return r.dom.some(x => Math.min(x, last) === d.getDate()); }
   return !!r.daily;
 }
-function summarise(plan, state) {
+function summarise(plan, state, inbox) {
   // your edits in the app override the plan; a deleted item is stored as null
   const data = Object.assign({}, plan.items || {});
-  const kv = (state && state.kv) || {};
+  const kv = Object.assign({}, (state && state.kv) || {});
+  // things reported from outside the app arrive one record per line; the newest record of a key wins
+  String(inbox || '').split('\n').forEach(line => {
+    if (!line.trim()) return;
+    try { const r = JSON.parse(line); if (r && typeof r.k === 'string' && r.t > 0 && (!Array.isArray(kv[r.k]) || r.t >= kv[r.k][0])) kv[r.k] = [r.t, r.v === undefined ? null : r.v]; } catch (e) { /* skip a damaged line */ }
+  });
   for (const k in kv) { const rec = kv[k]; if (!Array.isArray(rec)) continue; if (rec[1] == null) delete data[k]; else data[k] = rec[1]; }
   const now = new Date(), today = iso(now), mon = monday(today);
-  const tasks = Object.keys(data).filter(k => k.startsWith('task:')).map((k, i) => Object.assign({ id: k.slice(5), i }, data[k])).filter(t => matches(t, today))
+  const tasks = Object.keys(data).filter(k => k.startsWith('task:')).map((k, i) => Object.assign({ id: k.slice(5), i }, data[k])).filter(t => matches(t, today) && !data['skip:' + today + ':' + t.id])
     .sort((a, b) => { const x = a.at || '99', y = b.at || '99'; return x < y ? -1 : x > y ? 1 : a.i - b.i; });
   const doneOf = t => Number(data['done:' + today + ':' + t.id]) || 0;
   const low = data['energy:' + today] === 'low';
@@ -95,7 +100,9 @@ function summarise(plan, state) {
   const quotes = Array.isArray(data['meta:quotes']) && data['meta:quotes'].length ? data['meta:quotes'] : ['Motivation goes. Discipline is what stays.'];
   const dayNo = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
   const parts = String(quotes[dayNo % quotes.length]).split(' — ');
+  const f = data['focus:now'], blockEnd = f && f.start && f.date === today && next && f.id === next.id ? f.start + f.mins * 60000 : 0;
   return {
+    block: blockEnd > Date.now() ? blockEnd : 0,
     label, route, tasks: tasks.map(t => doneOf(t)), total: tasks.length, done: tasks.reduce((s, t) => s + doneOf(t), 0),
     next: next ? { title: low && next.low ? next.low : next.title, at: clock(next.at) } : null, low,
     streak, lit: !!seen[today], study: weekSum('h-study'), studyTarget: profile.studyTarget || 8, play: weekSum('h-game'),
@@ -175,9 +182,9 @@ function topRow(w, s, P, left) {
 // a live countdown to midnight, shown while there is still something to protect today
 function timer(parent, s, P, size) {
   if (s.total ? !s.next : s.lit) return false;
-  const n = new Date(), end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+  const n = new Date(), end = s.block ? new Date(s.block) : new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
   const row = parent.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-  text(row, 'DAY ENDS IN  ', Math.max(9, size - 4), 'bold', P.soft);
+  text(row, s.block ? 'BLOCK ENDS IN  ' : 'DAY ENDS IN  ', Math.max(9, size - 4), 'bold', P.soft);
   const d = row.addDate(end); d.applyTimerStyle(); d.font = Font.heavySystemFont(size); d.textColor = new Color(P.timer);
   return true;
 }
@@ -278,13 +285,21 @@ else {
       else {
         let state = null;
         try { const st = await getFile('state.json', token); if (st.json && st.json.kv) state = st.json; } catch (e) { state = null; }
-        summary = summarise(plan.json, state);
+        let inbox = '';
+        try {
+          const r = new Request('https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/inbox.jsonl?ref=' + BRANCH);
+          r.headers = { 'Accept': 'application/vnd.github.raw+json', 'Authorization': 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' };
+          r.timeoutInterval = 15;
+          const text = await r.loadString();
+          if (r.response && r.response.statusCode === 200) inbox = text;
+        } catch (e) { inbox = ''; }
+        summary = summarise(plan.json, state, inbox);
       }
     } catch (e) { problem = 'Offline. It refreshes when the phone is back online.'; }
   }
 }
 const widget = build(summary, problem);
-widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+widget.refreshAfterDate = new Date(Math.min(Date.now() + 15 * 60 * 1000, summary && summary.block ? summary.block + 5000 : Infinity));
 Script.setWidget(widget);
 if (!config.runsInWidget) { if (config.widgetFamily === 'large') await widget.presentLarge(); else if (config.widgetFamily === 'small') await widget.presentSmall(); else await widget.presentMedium(); }
 Script.complete();
