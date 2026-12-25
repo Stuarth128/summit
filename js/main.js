@@ -37,6 +37,8 @@ function render(why) {
   nav.hidden = false; fab.hidden = false;
   if (why && why !== 'set' && why !== 'nav' && typing()) { pendingRender = true; return; }
   const fresh = v.dataset.tab !== UI.tab || why === 'nav', before = fresh ? null : FX.states(v);
+  /* the arrival animation belongs to go() alone; any other redraw must not replay it */
+  v.classList.remove('enter');
   v.innerHTML = (Views[UI.tab] || Views.today)();
   v.dataset.tab = UI.tab;
   FX.mark(v, before); FX.bars(v, UI.tab + ':' + (UI.tab === 'today' ? UI.date : ''), fresh);
@@ -90,10 +92,10 @@ function go(tab) {
   v.dataset.dir = from >= 0 && to >= 0 && from !== to ? (to > from ? 'fwd' : 'back') : 'up';
   UI.tab = tab;
   try { if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); } catch (e) { /* not allowed here */ }
-  const paint = () => { render('nav'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); window.scrollTo(0, 0); FX.count(v); };
-  /* where the browser can, the old screen fades out under the new one */
-  if (document.startViewTransition && !reducedMotion() && document.visibilityState === 'visible') { try { document.startViewTransition(paint); return; } catch (e) { /* fall through */ } }
-  paint();
+  /* one transition, done in the same turn as the tap: the new screen is drawn at once and settles into place.
+     Nothing is faded out first, so there is never an empty or an old screen in between, however fast the taps come. */
+  render('nav'); window.scrollTo(0, 0);
+  void v.offsetWidth; v.classList.add('enter'); FX.count(v);
 }
 function syncDot() {
   const b = document.getElementById('syncbtn'); if (!b) return;

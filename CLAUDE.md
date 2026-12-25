@@ -68,8 +68,10 @@ All of it is tokens at the top of `css/app.css`; use them instead of new numbers
 - Motion tokens: `--dur-press` 110 ms, `--dur-fast` 180 ms, `--dur-base` 280 ms, `--dur-slow` 520 ms; `--out`
   (decelerate, SwiftUI `.easeOut`) and `--spring` (small bounded overshoot, about
   `.spring(response: 0.35, dampingFraction: 0.7)`). Only transform and opacity are animated.
-- A new screen (`go()`): blocks arrive with a capped stagger, sideways between tabs and upward for sub-pages;
-  progress bars fill once. A redraw of the same screen animates nothing except (a) the control whose `data-s`
+- A new screen (`go()`): drawn in the same turn as the tap, then its blocks settle in with a capped stagger,
+  sideways between tabs and upward for sub-pages; progress bars fill once. There is no exit animation and no
+  View Transitions API: fading the old screen out first left an empty frame in between. `render()` removes the
+  `enter` class, so only `go()` plays the arrival. A redraw of the same screen animates nothing except (a) the control whose `data-s`
   state changed, which gets the class `just`, and (b) bars with `data-p`, which move from their old value
   (`FX.mark`, `FX.bars`). Give new stateful controls a `data-s="key=state"` and new bars a `data-p`.
 - One piece of feedback at a time: a level-up replaces the XP chip and the day-closed burst.
