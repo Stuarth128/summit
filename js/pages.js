@@ -32,7 +32,7 @@ Views.habits = () => {
       const d = D.add(mon, i), v = P.hv(d, h.id), future = d > t;
       days += h.kind === 'num'
         ? `<button class="hd num ${v ? 'on' : ''} ${d === t ? 'today' : ''}" ${future ? 'disabled' : ''} data-act="habitNum" data-id="${esc(h.id)}" data-date="${d}" aria-label="${D.fmt(d)}: ${num(v)}"><small>${'MTWTFSS'[i]}</small><b>${v ? num(v) : ''}</b></button>`
-        : `<button class="hd ${v ? 'on' : ''} ${d === t ? 'today' : ''}" ${future ? 'disabled' : ''} data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${!!v}" aria-label="${D.fmt(d)}"><small>${'MTWTFSS'[i]}</small><b>${v ? icon('check') : ''}</b></button>`;
+        : `<button class="hd ${v ? 'on' : ''} ${d === t ? 'today' : ''}" ${future ? 'disabled' : ''} data-s="hd:${esc(h.id)}:${d}=${v ? 1 : 0}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${!!v}" aria-label="${D.fmt(d)}"><small>${'MTWTFSS'[i]}</small><b>${v ? icon('check') : ''}</b></button>`;
     }
     const wk = h.kind === 'num' ? P.weekSum(h.id, mon) : P.weekCount(h.id, mon), tg = h.weekTarget || 0;
     let heat = '';

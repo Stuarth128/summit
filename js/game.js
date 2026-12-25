@@ -53,7 +53,7 @@ const FX = {
     const n = document.getElementById('nav'), g = n && n.querySelector('.navglow'), b = n && n.querySelector('button.on');
     if (!g) return;
     if (!b) { g.style.opacity = 0; return; }
-    g.style.opacity = 1; g.style.width = b.offsetWidth + 'px'; g.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+    g.style.width = b.offsetWidth + 'px'; g.style.transform = 'translateX(' + b.offsetLeft + 'px)'; g.style.opacity = 1;
   },
   /* numbers marked data-count roll up to their value */
   count(root) {
@@ -65,11 +65,21 @@ const FX = {
       requestAnimationFrame(step);
     });
   },
-  /* the bar on Today fills from where it was */
-  bar(prev) {
-    const el = document.getElementById('xpbar'); if (!el || prev == null || reducedMotion() || !el.animate) return;
-    const now = parseFloat(el.style.width) || 0; if (Math.abs(now - prev) < 0.5) return;
-    el.animate([{ width: (now < prev ? 0 : prev) + '%' }, { width: now + '%' }], { duration: 900, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  /* progress bars carry their value in data-p. After a redraw of the same screen each one moves from where it
+     was to where it is now, by transform only. A new screen fills them from empty in the stylesheet instead. */
+  _bars: null,
+  bars(root, tab, fresh) {
+    const els = Array.prototype.slice.call(root.querySelectorAll('[data-p]')), vals = els.map(e => Number(e.dataset.p) || 0), prev = FX._bars;
+    FX._bars = { tab, vals };
+    if (fresh || !prev || prev.tab !== tab || prev.vals.length !== vals.length || reducedMotion()) return;
+    const tx = p => 'translateX(' + (p - 100) + '%)';
+    els.forEach((e, k) => { if (e.animate && Math.abs(prev.vals[k] - vals[k]) >= 0.5) e.animate([{ transform: tx(prev.vals[k]) }, { transform: tx(vals[k]) }], { duration: 520, easing: 'cubic-bezier(.2, .8, .2, 1)' }); });
+  },
+  /* the one control that changed since the last draw gets its small animation; everything else stays still */
+  states(root) { const o = {}; root.querySelectorAll('[data-s]').forEach(e => { const s = e.dataset.s, k = s.indexOf('='); o[s.slice(0, k)] = s.slice(k + 1); }); return o; },
+  mark(root, prev) {
+    if (!prev || reducedMotion()) return;
+    root.querySelectorAll('[data-s]').forEach(e => { const s = e.dataset.s, k = s.indexOf('='), key = s.slice(0, k); if (key in prev && prev[key] !== s.slice(k + 1)) e.classList.add('just'); });
   },
   xp(n) {
     const c = document.createElement('div'); c.className = 'xpfly'; c.textContent = '+' + n + ' XP';
@@ -88,7 +98,7 @@ const FX = {
 /* ---------- the row on Today: level, bar, and the running challenge ---------- */
 function xpLine() {
   const s = G.state(), c = G.challenge();
-  return `<button class="xpline" data-act="tab" data-tab="level" aria-label="Level ${s.level}. ${s.toNext} XP to the next level."><b class="lv">Lv ${s.level}</b><span class="xpbar"><i id="xpbar" style="width:${s.pct}%"></i></span>
+  return `<button class="xpline" data-act="tab" data-tab="level" aria-label="Level ${s.level}. ${s.toNext} XP to the next level."><b class="lv">Lv ${s.level}</b><span class="xpbar"><i data-p="${s.pct}" style="--p:${s.pct}"></i></span>
     <small>${s.toNext.toLocaleString('en-US')} XP to go</small>${c && c.state === 'active' ? '<span class="chalchip ' + (c.today ? 'in' : '') + '">' + icon('flag') + c.n + '/' + c.days + '</span>' : ''}</button>`;
 }
 function questCard(d, low, ts) {
@@ -126,11 +136,11 @@ Views.level = () => {
   const rows = [['Tasks', wk.by.tasks], ['Study hours', wk.by.study], ['Check-ins', wk.by.checks], ['Money moved', wk.by.money], ['Everything else', wk.by.extra]], mx = Math.max(1, ...rows.map(r => r[1]));
   return `<header class="page-head sub-head">${backTo('today', 'Today')}<h1>Level</h1></header>
   <section class="lvl-hero"><p class="eyebrow">${esc(s.rank)}</p><div class="lvl-num"><small>Lv</small><b data-count="${s.level}">${s.level}</b></div>
-    <div class="xpbar big"><i style="width:${s.pct}%"></i></div>
+    <div class="xpbar big"><i data-p="${s.pct}" style="--p:${s.pct}"></i></div>
     <div class="lvl-meta"><span><b>${s.into.toLocaleString('en-US')}</b> / ${s.span.toLocaleString('en-US')} XP</span><span>${s.toNext.toLocaleString('en-US')} to level ${s.level + 1}</span></div></section>
-  <section class="tiles"><div class="tile"><b class="tile-num" data-count="${day}">${day}</b><span>XP today</span></div><div class="tile"><b class="tile-num" data-count="${wk.total}">${wk.total}</b><span>XP this week</span></div><div class="tile"><b class="tile-num" data-count="${st.n}">${st.n}</b><span>Day streak</span></div></section>
+  <section class="tiles"><div class="tile"><b class="tile-num">${day}</b><span>XP today</span></div><div class="tile"><b class="tile-num">${wk.total}</b><span>XP this week</span></div><div class="tile"><b class="tile-num">${st.n}</b><span>Day streak</span></div></section>
   <section class="card chal"><div class="sec-head"><h2>Challenge</h2>${c && c.won ? '<span class="role">' + c.won + ' won</span>' : ''}</div>${chal}</section>
-  ${vices.length ? '<section><h4 class="lbl">Days clean</h4><div class="bento">' + vices.map(h => { const n = P.streak(h.id), best = G.bestRun(h.id), on = !!P.hv(t, h.id); return `<button class="bcard vice ${on ? 'in' : ''}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${t}" aria-pressed="${on}"><b class="bpct" data-count="${n}">${n}</b><h3>${esc(h.name)}</h3><small>${on ? 'Today is in' : 'Tap when today is clean'} · best ${best}</small></button>`; }).join('') + '</div></section>' : ''}
+  ${vices.length ? '<section><h4 class="lbl">Days clean</h4><div class="bento">' + vices.map(h => { const n = P.streak(h.id), best = G.bestRun(h.id), on = !!P.hv(t, h.id); return `<button class="bcard vice ${on ? 'in' : ''}" data-s="v:${esc(h.id)}=${on ? 1 : 0}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${t}" aria-pressed="${on}"><b class="bpct">${n}</b><h3>${esc(h.name)}</h3><small>${on ? 'Today is in' : 'Tap when today is clean'} · best ${best}</small></button>`; }).join('') + '</div></section>' : ''}
   <section class="card"><h2>Where this week's XP came from</h2><ul class="hbars xpsrc">${rows.map(r => `<li><span>${r[0]}</span>${meter(pctOf(r[1], mx), 'acc', r[1] + ' XP')}<b>${r[1]}</b></li>`).join('')}</ul>
     <details class="more"><summary>How XP is earned</summary><ul class="rules"><li>A task done: 20. Its short version: 10.</li><li>An hour of study: 30.</li><li>A check-in: 5.</li><li>Money moved: 1 for every ${esc(cur())}${Number(M.meta().xpPer) || 5} crossed off the grid.</li><li>A journal line or a side quest: 10.</li><li>A course unit: 50. A ledger entry: 15. A milestone: 40. A phase passed: 250.</li><li>A challenge finished: 15 for each of its days.</li></ul>
     <p class="fine">Nothing is earned for opening the app. Undo a record and its XP goes with it.</p></details></section>`;

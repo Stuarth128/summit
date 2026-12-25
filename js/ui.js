@@ -84,7 +84,7 @@ const Art = {
     return '<svg class="ring" viewBox="0 0 100 100" style="width:' + (size || 96) + 'px" role="img" aria-label="' + esc(label + ' ' + (sub || '')) + '">' +
       '<circle class="ring-bg" cx="50" cy="50" r="' + r + '"/>' +
       (p > 0 ? '<circle class="ring-fg" cx="50" cy="50" r="' + r + '" stroke-dasharray="' + (c * p / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 50 50)"/>' : '') +
-      '<text x="50" y="50" class="ring-num">' + esc(label) + '</text><text x="50" y="66" class="ring-sub">' + esc(sub || '') + '</text></svg>';
+      '<text x="50" y="' + (sub ? 46 : 50) + '" class="ring-num">' + esc(label) + '</text><text x="50" y="70" class="ring-sub">' + esc(sub || '') + '</text></svg>';
   },
   /* Wheel of Life: a filled shape for now, a dashed outline for where the year started */
   wheel(areas) {
@@ -151,7 +151,7 @@ const Art = {
 
 /* ---------- small components ---------- */
 function meter(pct, cls, label) {
-  return '<div class="meter ' + (cls || '') + '" role="img" aria-label="' + esc(label || pct + '%') + '"><i style="width:' + clamp(pct, 0, 100) + '%"></i></div>';
+  return '<div class="meter ' + (cls || '') + '" role="img" aria-label="' + esc(label || pct + '%') + '"><i data-p="' + clamp(pct, 0, 100) + '" style="--p:' + clamp(pct, 0, 100) + '"></i></div>';
 }
 function chip(text, cls) { return '<span class="chip ' + (cls || '') + '">' + esc(text) + '</span>'; }
 function tableView(headers, rows) {
@@ -239,33 +239,54 @@ const Tip = (() => {
 /* ---------- bottom sheet and generic edit form ---------- */
 const Sheet = (() => {
   /* base: a function that returns {title, body} for a sheet that stays underneath forms opened from it and refreshes when data changes */
-  let base = null, onTop = false;
+  let base = null, onTop = false, opener = null, closing = null;
+  const FOCUSABLE = 'button:not([disabled]),a[href],input:not([type=hidden]):not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
   const root = () => document.getElementById('sheet');
   function draw(title, body, opts, still) {
     const s = root();
-    s.innerHTML = '<div class="sheet-back' + (still ? ' still' : '') + '" data-act="closeSheet"></div><section class="sheet-card ' + ((opts && opts.wide) ? 'wide' : '') + (still ? ' still' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+    clearTimeout(closing); s.classList.remove('closing');
+    s.innerHTML = '<div class="sheet-back' + (still ? ' still' : '') + '" data-act="closeSheet"></div><section class="sheet-card ' + ((opts && opts.wide) ? 'wide' : '') + (still ? ' still' : '') + '" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(title) + '">' +
       '<header><h2>' + esc(title) + '</h2><button class="iconbtn" data-act="closeSheet" aria-label="Close">' + icon('x') + '</button></header><div class="sheet-body">' + body + '</div></section>';
     s.hidden = false; document.body.classList.add('sheet-open');
     return s;
   }
   function open(title, body, opts) {
     const hadSheet = !root().hidden;
+    if (!hadSheet || root().classList.contains('closing')) opener = document.activeElement;
     if (opts && opts.base) { base = opts.base; onTop = false; } else onTop = !!base;
     const s = draw(title, body, opts, hadSheet);
     const f = s.querySelector('input:not([type=hidden]),textarea,select');
+    /* focus moves into the dialog: to the first field where a keyboard is likely, otherwise to the sheet itself */
     if (f && !(opts && opts.noFocus) && window.matchMedia('(min-width: 720px)').matches) f.focus();
+    else { const c = s.querySelector('.sheet-card'); if (c) c.focus({ preventScroll: true }); }
   }
   function close(all) {
     if (onTop && base && all !== true) { onTop = false; const b = base(); if (b) { draw(b.title, b.body, b, true); return; } }
     base = null; onTop = false;
-    const s = root(); s.hidden = true; s.innerHTML = ''; document.body.classList.remove('sheet-open');
+    const s = root(), back = opener, done = () => { s.hidden = true; s.innerHTML = ''; s.classList.remove('closing'); };
+    opener = null; document.body.classList.remove('sheet-open'); clearTimeout(closing);
+    if (s.hidden) return;
+    /* slide away, then give focus back to whatever opened it */
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else { s.classList.add('closing'); closing = setTimeout(done, 190); }
+    if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
   }
+  /* keep Tab inside the open sheet */
+  function trap(e) {
+    const s = root(); if (e.key !== 'Tab' || s.hidden || s.classList.contains('closing')) return;
+    const els = Array.prototype.filter.call(s.querySelectorAll(FOCUSABLE), x => x.offsetParent !== null); if (!els.length) return;
+    const first = els[0], last = els[els.length - 1], a = document.activeElement;
+    if (!s.contains(a) || a === s.querySelector('.sheet-card')) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  }
+  document.addEventListener('keydown', trap);
   function refresh() {
-    if (!base || onTop || root().hidden) return;
+    if (!base || onTop || root().hidden || root().classList.contains('closing')) return;
     const b = base(); if (!b) { close(true); return; }
-    const el = root().querySelector('.sheet-body'), y = el ? el.scrollTop : 0;
+    const el = root().querySelector('.sheet-body'), y = el ? el.scrollTop : 0, had = root().contains(document.activeElement);
     draw(b.title, b.body, b, true);
     const n = root().querySelector('.sheet-body'); if (n) n.scrollTop = y;
+    if (had) { const c = root().querySelector('.sheet-card'); if (c) c.focus({ preventScroll: true }); }
   }
   /* fields: [{k, label, type, options, hint, min, max, step}] */
   function form(title, fields, values, onSave, onDelete) {

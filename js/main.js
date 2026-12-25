@@ -36,15 +36,14 @@ function render(why) {
   if (!Store.hasPlan()) { nav.hidden = true; fab.hidden = true; v.innerHTML = welcome(); return; }
   nav.hidden = false; fab.hidden = false;
   if (why && why !== 'set' && why !== 'nav' && typing()) { pendingRender = true; return; }
+  const fresh = v.dataset.tab !== UI.tab || why === 'nav', before = fresh ? null : FX.states(v);
   v.innerHTML = (Views[UI.tab] || Views.today)();
   v.dataset.tab = UI.tab;
+  FX.mark(v, before); FX.bars(v, UI.tab + ':' + (UI.tab === 'today' ? UI.date : ''), fresh);
   Push.badge();
   const active = TABS.some(t => t[0] === UI.tab) ? UI.tab : (PARENT[UI.tab] || 'more');
   nav.querySelectorAll('button[data-tab]').forEach(b => { const on = b.dataset.tab === active; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   FX.nav(); Photos.hydrate(v);
-  const gs = G.state(), key = gs.level + ':' + gs.pct;
-  if (UI.tab === 'today' && UI._xp && UI._xp.key !== key) FX.bar(UI._xp.level === gs.level ? UI._xp.pct : 0);
-  UI._xp = { key, level: gs.level, pct: gs.pct };
 }
 /* after a change: show what was earned, and mark a new level once */
 let lastXp = null;
@@ -52,8 +51,9 @@ function xpCheck(why) {
   if (!Store.hasPlan()) return;
   const s = G.state(); let seen = null;
   try { seen = Number(localStorage.getItem('summit.lvl')) || null; } catch (e) { /* not saved */ }
-  if (why === 'set' && lastXp != null && s.xp > lastXp) FX.xp(s.xp - lastXp);
-  if (why === 'set' && seen && s.level > seen) FX.levelUp(s);
+  /* one piece of feedback at a time: a new level replaces the XP chip */
+  const up = why === 'set' && seen && s.level > seen;
+  if (up) FX.levelUp(s); else if (why === 'set' && lastXp != null && s.xp > lastXp) FX.xp(s.xp - lastXp);
   if (seen !== s.level) { try { localStorage.setItem('summit.lvl', s.level); } catch (e) { /* not saved */ } }
   lastXp = s.xp;
 }
@@ -74,7 +74,7 @@ function complete(id, date, val, mins) {
 }
 function celebrate(quiet) {
   if (!quiet) toast('Day closed.');
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || (!quiet && document.querySelector('.lvlup'))) return;
   const box = document.createElement('div'); box.className = 'burst';
   for (let i = 0; i < 20; i++) {
     const p = document.createElement('i'), a = Math.PI * 2 * i / 20, r = 80 + Math.random() * 110;
@@ -85,7 +85,10 @@ function celebrate(quiet) {
   document.body.appendChild(box); setTimeout(() => box.remove(), 1200);
 }
 function go(tab) {
-  UI.tab = tab; const v = document.getElementById('view');
+  const order = x => TABS.findIndex(t => t[0] === x), from = order(UI.tab), to = order(tab), v = document.getElementById('view');
+  /* tabs slide a little toward the side they sit on; pages opened from a tab rise */
+  v.dataset.dir = from >= 0 && to >= 0 && from !== to ? (to > from ? 'fwd' : 'back') : 'up';
+  UI.tab = tab;
   try { if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); } catch (e) { /* not allowed here */ }
   const paint = () => { render('nav'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); window.scrollTo(0, 0); FX.count(v); };
   /* where the browser can, the old screen fades out under the new one */
@@ -406,7 +409,7 @@ setInterval(() => {
     const f = P.focus(D.today());
     if (f) {
       const left = P.focusLeft(f);
-      if (left) { fx.textContent = fxText(left); const bar = document.getElementById('fxbar'); if (bar) bar.style.width = Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1) + '%'; }
+      if (left) { fx.textContent = fxText(left); const bar = document.getElementById('fxbar'); if (bar) bar.style.setProperty('--p', Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1)); }
       else { render('nav'); toast('Block done. Tap Done to bank it.'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { /* no haptics here */ } }
     }
   }
@@ -415,7 +418,7 @@ setInterval(() => {
 
 (function start() {
   applyTheme();
-  const navBtn = t => `<button data-act="tab" data-tab="${t[0]}" aria-label="${t[1]}">${icon(t[0])}<span>${t[1]}</span></button>`;
+  const navBtn = t => `<button data-act="tab" data-tab="${t[0]}">${icon(t[0])}<span>${t[1]}</span></button>`;
   document.getElementById('nav').innerHTML = '<i class="navglow" aria-hidden="true"></i>' + TABS.map(navBtn).join('');
   document.getElementById('fab').innerHTML = icon('plus');
   const h = location.hash.slice(1); if (Views[h]) UI.tab = h;

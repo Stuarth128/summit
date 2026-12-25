@@ -32,7 +32,7 @@ function showStreak() {
 function qRow(t, date) {
   const v = P.done(date, t.id), meta = [fmtTime(t.at), GROUPS[t.group] || ''].filter(Boolean).join(' · ');
   return `<li class="q grp-${esc(t.group || 'life')} ${v >= 1 ? 'done' : v > 0 ? 'half' : ''}">
-    <button class="qcheck" data-act="toggleTask" data-id="${esc(t.id)}" data-date="${date}" aria-pressed="${v > 0}" aria-label="${esc(t.title)}">${v >= 1 ? icon('check') : v > 0 ? '½' : ''}</button>
+    <button class="qcheck" data-s="t:${esc(t.id)}=${v}" data-act="toggleTask" data-id="${esc(t.id)}" data-date="${date}" aria-pressed="${v > 0}" aria-label="${esc(t.title)}">${v >= 1 ? icon('check') : v > 0 ? '½' : ''}</button>
     <div class="q-main" data-act="editTask" data-id="${esc(t.id)}" role="button" tabindex="0"><span>${esc(t.title)}</span><small>${esc(meta)}</small></div></li>`;
 }
 function tasksBlock(date) {
@@ -50,13 +50,13 @@ Views.today = () => {
   const doneN = done.reduce((s, x) => s + P.done(d, x.id), 0);
   let hero;
   if (!ts.length) hero = `<section class="now free"><p class="now-tag">Free day</p><h2>Nothing scheduled.</h2><p class="now-note">Check in below and rest. That is the plan.</p></section>`;
-  else if (!now) hero = `<section class="now closed"><p class="now-tag">Day closed</p><h2>${ts.length} of ${ts.length}. Done.</h2><p class="now-note">${st.n > 1 ? st.n + ' days in a row. ' : ''}Log your hours, then stop.</p></section>`;
+  else if (!now) hero = `<section class="now closed" data-s="now=closed"><p class="now-tag">Day closed</p><h2>${ts.length} of ${ts.length}. Done.</h2><p class="now-note">${st.n > 1 ? st.n + ' days in a row. ' : ''}Log your hours, then stop.</p></section>`;
   else if (d === t && P.focus(d, now.id)) {
     const f = P.focus(d, now.id), left = P.focusLeft(f), useLow = low && now.low, ends = new Date(f.start + f.mins * 60000), credit = P.focusCredit(f);
     hero = `<section class="now running ${left ? '' : 'over'} grp-${esc(now.group || 'life')}" id="fxcard">
       <div class="now-top"><p class="now-tag"><i></i>${left ? 'In block · ends ' + fmtTime(ends.getHours() + ':' + ends.getMinutes()) : 'Block done'}</p></div>
       <h2>${esc(useLow ? now.low : now.title)}</h2>
-      <div class="fx"><b id="fx">${left ? fxText(left) : 'Time.'}</b><div class="fxbar"><i id="fxbar" style="width:${Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1)}%"></i></div></div>
+      <div class="fx"><b id="fx">${left ? fxText(left) : 'Time.'}</b><div class="fxbar"><i id="fxbar" style="--p:${Math.min(100, 100 - left / (f.mins * 60) * 100).toFixed(1)}"></i></div></div>
       <div class="now-actions"><button class="btn big" data-act="doneNow" data-id="${esc(now.id)}" data-date="${d}" data-v="${useLow ? 0.5 : 1}">${icon('check')} ${left ? 'Finish' : 'Done' + (credit ? ' · ' + fmtMins(credit) : '')}</button>
         <button class="btn big quiet" data-act="focusStop">${left ? 'Cancel' : 'Discard'}</button></div>
       <p class="now-alt">${left ? 'Finishing early banks the time you did.' : 'The block is over. Tap Done to bank it.'}</p></section>`;
@@ -65,7 +65,7 @@ Views.today = () => {
     const useLow = low && now.low, mins = P.blockMins(now), block = !!(now.mins || now.link === 'study'), live = d === t;
     const doneBtn = cls => `<button class="btn big ${cls}" data-act="doneNow" data-id="${esc(now.id)}" data-date="${d}" data-v="${useLow ? 0.5 : 1}">${icon('check')} Done</button>`;
     const startBtn = cls => `<button class="btn big ${cls}" data-act="focusStart" data-id="${esc(now.id)}" data-date="${d}" data-mins="${mins}">${icon('play')} ${cls ? fmtMins(mins) : 'Start · ' + fmtMins(mins)}</button>`;
-    hero = `<section class="now grp-${esc(now.group || 'life')}">
+    hero = `<section class="now grp-${esc(now.group || 'life')}" data-s="now=${esc(now.id)}">
       <div class="now-top"><p class="now-tag"><i></i>${esc(GROUPS[now.group] || 'Next')}${now.at ? ' · ' + fmtTime(now.at) : ''}${open.length > 1 ? ' · ' + open.length + ' left' : ' · last one'}</p>
         <button class="iconbtn sm" data-act="editTask" data-id="${esc(now.id)}" aria-label="Edit">${icon('edit')}</button></div>
       <h2>${esc(useLow ? now.low : now.title)}</h2>
@@ -78,7 +78,7 @@ Views.today = () => {
       <button class="pill lowbtn ${low ? 'on' : ''}" data-act="energy" data-v="${low ? 'normal' : 'low'}" aria-pressed="${low}">${icon('battery')}<span>Low day</span></button></div></header>
   ${xpLine()}
   <div class="daybar"><button class="iconbtn sm" data-act="todayNav" data-d="-1" aria-label="Previous day">${icon('left')}</button>
-    <div class="segs" role="img" aria-label="${num(doneN)} of ${ts.length} done">${ts.length ? ts.map(x => { const dv = P.done(d, x.id); return '<i class="' + (dv >= 1 ? 'on' : dv > 0 ? 'half' : '') + '"></i>'; }).join('') : '<i class="rest"></i>'}</div>
+    <div class="segs" role="img" aria-label="${num(doneN)} of ${ts.length} done">${ts.length ? ts.map((x, i) => { const dv = P.done(d, x.id); return '<i data-s="seg:' + i + '=' + dv + '" class="' + (dv >= 1 ? 'on' : dv > 0 ? 'half' : '') + '"></i>'; }).join('') : '<i class="rest"></i>'}</div>
     <b class="daycount">${ts.length ? num(doneN) + '/' + ts.length : 'free'}</b>
     <button class="iconbtn sm" data-act="todayNav" data-d="1" aria-label="Next day">${icon('right')}</button></div>
   ${d !== t ? '<button class="link center" data-act="backToday">Back to today</button>' : ''}
@@ -87,7 +87,7 @@ Views.today = () => {
   ${questCard(d, low, ts)}
   ${open.length > 1 ? '<section><h4 class="lbl">Up next</h4><ul class="queue">' + open.slice(1).map(x => qRow(x, d)).join('') + '</ul></section>' : ''}
   ${done.length ? '<details class="donebox"><summary>Done · ' + done.length + '</summary><ul class="queue">' + done.map(x => qRow(x, d)).join('') + '</ul></details>' : ''}
-  <section><h4 class="lbl">Check in</h4><div class="checkin">${checks.map(h => { const on = !!P.hv(d, h.id); return `<button class="ci ${on ? 'on' : ''}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(h.name)}" data-tip="${esc(h.name)}"><i>${icon(on ? 'check' : (h.icon || 'check'))}</i><span>${esc(h.short || h.name)}</span></button>`; }).join('')}</div></section>
+  <section><h4 class="lbl">Check in</h4><div class="checkin">${checks.map(h => { const on = !!P.hv(d, h.id); return `<button class="ci ${on ? 'on' : ''}" data-s="h:${esc(h.id)}=${on ? 1 : 0}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(h.name)}" data-tip="${esc(h.name)}"><i>${icon(on ? 'check' : (h.icon || 'check'))}</i><span>${esc(h.short || h.name)}</span></button>`; }).join('')}</div></section>
   <section class="hours">${nums.map(h => { const step = h.unit === 'h' ? 0.5 : 1; return `<div class="hour"><span>${esc(h.short || h.name)}</span><b>${num(P.hv(d, h.id))}<small>${h.unit ? esc(h.unit) : ''}</small></b>
       <div class="pm"><button data-act="habitStep" data-id="${esc(h.id)}" data-date="${d}" data-d="-${step}" aria-label="Less ${esc(h.name)}">−</button><button data-act="habitStep" data-id="${esc(h.id)}" data-date="${d}" data-d="${step}" aria-label="More ${esc(h.name)}">+</button></div></div>`; }).join('')}</section>
   ${journalLine(d)}

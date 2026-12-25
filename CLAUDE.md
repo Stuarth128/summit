@@ -56,9 +56,25 @@ width (375 by 812) in both light and dark, and watch the console. There is no te
 Function first. Very little on screen, one next action at a time, details behind a tap. It has to be quick
 and pleasant enough to open every day. Do not add explanations, dashboards or settings to the main screens.
 
-Motion: screens rise in with a short stagger, the bottom bar's highlight slides, numbers marked `data-count`
-roll up, and tab changes use the View Transitions API where it exists. Use the `--out` and `--spring` easings.
-Everything must still work with reduced motion.
+## Shape, surfaces and motion
+
+All of it is tokens at the top of `css/app.css`; use them instead of new numbers.
+
+- Radii: `--r-s` 14 (controls), `--r-m` 20 (rows, tiles), `--r-l` 24 (cards), `--r-xl` 30 (hero cards, dock, sheet).
+- Surfaces share one recipe (`--shadow` plus `--sheen`) in the "surfaces" block. Tap feedback is one rule list in
+  the "touch" block. Small controls get a 44-point target through an invisible `::after`.
+- The dock: the five-tab bar and the round add button share one band at the bottom, so nothing floats over
+  content. Tab labels are always visible so the bar never changes width.
+- Motion tokens: `--dur-press` 110 ms, `--dur-fast` 180 ms, `--dur-base` 280 ms, `--dur-slow` 520 ms; `--out`
+  (decelerate, SwiftUI `.easeOut`) and `--spring` (small bounded overshoot, about
+  `.spring(response: 0.35, dampingFraction: 0.7)`). Only transform and opacity are animated.
+- A new screen (`go()`): blocks arrive with a capped stagger, sideways between tabs and upward for sub-pages;
+  progress bars fill once. A redraw of the same screen animates nothing except (a) the control whose `data-s`
+  state changed, which gets the class `just`, and (b) bars with `data-p`, which move from their old value
+  (`FX.mark`, `FX.bars`). Give new stateful controls a `data-s="key=state"` and new bars a `data-p`.
+- One piece of feedback at a time: a level-up replaces the XP chip and the day-closed burst.
+- The sheet moves focus in, keeps Tab inside, closes on Escape and returns focus to what opened it.
+- Reduced motion turns every animation and transition off; nothing may depend on an animation finishing.
 
 ## Writing in the app
 
