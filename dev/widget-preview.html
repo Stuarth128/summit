@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Summit widget preview</title>
+<style>
+  body { margin: 0; padding: 20px; background: #3a3a40; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; color: #fff; }
+  h1 { font-size: 15px; margin: 0 0 14px; font-weight: 600; }
+  #grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 11px; opacity: .75; margin-top: 6px; }
+  .widget { border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; background-size: cover; background-position: center; box-sizing: border-box; color: #fff; }
+  .stack { display: flex; min-width: 0; }
+  .txt { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.16; letter-spacing: -.01em; }
+  .lock { background: rgba(0, 0, 0, .35); border-radius: 14px; }
+</style>
+</head>
+<body>
+<h1>Summit widget preview: an approximation of how Scriptable draws it. Local tool, not part of the app.</h1>
+<div id="grid"></div>
+<script>
+/* A small stand-in for the parts of Scriptable the widget uses, drawn with HTML and canvas. */
+class Color { constructor(hex, alpha) { this.hex = hex; this.alpha = alpha == null ? 1 : alpha; } css() { const h = this.hex.replace('#', ''); const n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + this.alpha + ')'; } }
+class Size { constructor(w, h) { this.width = w; this.height = h; } }
+class Point { constructor(x, y) { this.x = x; this.y = y; } }
+class Rect { constructor(x, y, w, h) { this.x = x; this.y = y; this.width = w; this.height = h; } }
+const Font = { heavySystemFont: s => ({ s, w: 800 }), boldSystemFont: s => ({ s, w: 700 }), mediumSystemFont: s => ({ s, w: 500 }) };
+class Path {
+  constructor() { this.p = new Path2D(); }
+  move(pt) { this.p.moveTo(pt.x, pt.y); } addLine(pt) { this.p.lineTo(pt.x, pt.y); }
+  addLines(pts) { pts.forEach((q, i) => i ? this.p.lineTo(q.x, q.y) : this.p.moveTo(q.x, q.y)); } closeSubpath() { this.p.closePath(); }
+}
+class DrawContext {
+  constructor() { this.cv = document.createElement('canvas'); this.ctx = this.cv.getContext('2d'); this.align = 'left'; this.font = { s: 12, w: 500 }; this.textColor = new Color('#000000'); }
+  set size(s) { this.cv.width = s.width; this.cv.height = s.height; this._s = s; } get size() { return this._s; }
+  setFillColor(c) { this.ctx.fillStyle = c.css(); } setStrokeColor(c) { this.ctx.strokeStyle = c.css(); } setLineWidth(w) { this.ctx.lineWidth = w; }
+  fillRect(r) { this.ctx.fillRect(r.x, r.y, r.width, r.height); }
+  fillEllipse(r) { this.ctx.beginPath(); this.ctx.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); this.ctx.fill(); }
+  strokeEllipse(r) { this.ctx.beginPath(); this.ctx.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); this.ctx.stroke(); }
+  addPath(p) { this.path = p; } fillPath() { this.ctx.fill(this.path.p); } strokePath() { this.ctx.stroke(this.path.p); }
+  setFont(f) { this.font = f; } setTextColor(c) { this.textColor = c; } setTextAlignedCenter() { this.align = 'center'; }
+  drawTextInRect(t, r) { const c = this.ctx; c.fillStyle = this.textColor.css(); c.font = this.font.w + ' ' + this.font.s + 'px -apple-system, system-ui, sans-serif'; c.textAlign = this.align; c.textBaseline = 'top'; c.fillText(t, this.align === 'center' ? r.x + r.width / 2 : r.x, r.y + (r.height - this.font.s) / 2); }
+  getImage() { return { url: this.cv.toDataURL() }; }
+}
+const flame = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="COLOR" d="M12 2c1 4 6 5.500 6 11.500a6 6 0 0 1-12 0c0-2.400 1.200-3.600 2.400-4.800.6 1.800 1.800 2.400 1.800 2.400C10.800 7.500 9.600 5 12 2z"/></svg>');
+const SFSymbol = { named: () => ({ image: { url: flame, symbol: true } }) };
+function node(cls) { const el = document.createElement('div'); el.className = cls; return el; }
+function stackApi(el, vertical) {
+  const api = {
+    el,
+    layoutHorizontally() { el.style.flexDirection = 'row'; api.v = false; }, layoutVertically() { el.style.flexDirection = 'column'; api.v = true; },
+    centerAlignContent() { el.style.alignItems = 'center'; },
+    setPadding(t, l, b, r) { el.style.padding = t + 'px ' + r + 'px ' + b + 'px ' + l + 'px'; },
+    addSpacer(n) { const s = document.createElement('div'); if (n == null) s.style.flex = '1 1 0'; else { s.style.flex = 'none'; s.style[api.v ? 'height' : 'width'] = n + 'px'; } el.appendChild(s); },
+    addStack() { const c = node('stack'); el.appendChild(c); return stackApi(c, false); },
+    addText(str) {
+      const t = node('txt'); t.textContent = str; el.appendChild(t);
+      return { set font(f) { t.style.fontSize = f.s + 'px'; t.style.fontWeight = f.w; }, set textColor(c) { t.style.color = c.css(); }, set lineLimit(n) { t.style.webkitLineClamp = n; if (n === 1) t.style.whiteSpace = 'nowrap', t.style.display = 'block', t.style.textOverflow = 'ellipsis'; }, set minimumScaleFactor(v) {} };
+    },
+    addDate(d) {
+      const t = node('txt'); const s = Math.max(0, Math.floor((d - new Date()) / 1000)); t.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); t.style.fontVariantNumeric = 'tabular-nums'; el.appendChild(t);
+      return { applyTimerStyle() {}, set font(f) { t.style.fontSize = f.s + 'px'; t.style.fontWeight = f.w; }, set textColor(c) { t.style.color = c.css(); } };
+    },
+    addImage(img) {
+      const i = document.createElement('img'); i.src = img.url.replace('COLOR', '%23888'); i.style.display = 'block'; i.style.flex = 'none'; el.appendChild(i);
+      return { set imageSize(s) { i.style.width = s.width + 'px'; i.style.height = s.height + 'px'; }, set tintColor(c) { if (img.symbol) i.src = img.url.replace('COLOR', encodeURIComponent(c.css())); }, centerAlignImage() { i.style.margin = '0 auto'; i.style.width = '100%'; } };
+    },
+    set size(s) { if (s.width) el.style.width = s.width + 'px'; if (s.height) el.style.height = s.height + 'px'; },
+    set backgroundColor(c) { el.style.background = c.css(); }, set cornerRadius(r) { el.style.borderRadius = r + 'px'; }, set spacing(n) { el.style.gap = n + 'px'; },
+    set backgroundImage(img) { el.style.backgroundImage = 'url(' + img.url + ')'; }, set backgroundGradient(g) {}, set url(u) {}, set refreshAfterDate(d) {},
+    presentSmall: async () => {}, presentMedium: async () => {}, presentLarge: async () => {}
+  };
+  api.v = vertical; el.style.flexDirection = vertical ? 'column' : 'row';
+  return api;
+}
+const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382], accessoryRectangular: [172, 76], accessoryCircular: [76, 76], accessoryInline: [300, 26] };
+
+async function show(caption, family, fakeNow, state, param) {
+  const code = await (await fetch('../widget.js?x=' + Date.now())).text();
+  // a real plan when one is served next to the repository, otherwise the demo plan
+  let res = await fetch('/private/plan.json?x=' + Date.now()).catch(() => null);
+  if (!res || !res.ok) res = await fetch('sample-plan.json?x=' + Date.now());
+  const plan = await res.json();
+  let made = null;
+  class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(fakeNow); } static now() { return new Date(fakeNow).getTime(); } }
+  const mocks = {
+    Keychain: { contains: () => true, get: () => 't', set() {}, remove() {} }, config: { runsInWidget: true, widgetFamily: family }, args: { widgetParameter: param || null }, Alert: class {},
+    Request: class { constructor(u) { this.u = u; } async loadJSON() { this.response = { statusCode: 200 }; return this.u.includes('plan.json') ? plan : state; } },
+    ListWidget: function () { const el = node('widget' + (family.indexOf('accessory') === 0 ? ' lock' : '')); el.style.width = SIZES[family][0] + 'px'; el.style.height = SIZES[family][1] + 'px'; if (family.indexOf('accessory') === 0) el.style.padding = '8px'; return stackApi(el, true); },
+    Color, Font, Size, Point, Rect, Path, DrawContext, SFSymbol, LinearGradient: class {}, Script: { setWidget(w) { made = w; }, complete() {} }, Date: FakeDate
+  };
+  const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+  const fn = new AsyncFn(...Object.keys(mocks), code.replace('__OWNER__', 'o').replace('__REPO__', 'r').replace('__BRANCH__', 'main').replace('__APP_URL__', 'https://x/'));
+  const fig = document.createElement('figure');
+  try { await fn(...Object.values(mocks)); fig.appendChild(made.el); } catch (e) { const p = document.createElement('pre'); p.textContent = 'ERROR: ' + e.message; fig.appendChild(p); window.widgetErrors = (window.widgetErrors || []).concat(caption + ': ' + e.message); }
+  const cap = document.createElement('figcaption'); cap.textContent = caption; fig.appendChild(cap);
+  document.getElementById('grid').appendChild(fig);
+}
+(async () => {
+  const one = { kv: { 'done:2026-12-23:k01': [5, 1], 'h:2026-12-23:h-cards': [5, 1] } };
+  const all = { kv: { 'done:2026-12-23:k01': [5, 1], 'done:2026-12-23:k02': [5, 1], 'done:2026-12-23:k03': [5, 1] } };
+  const jan = { kv: { 'done:2027-02-10:t-wed-study': [5, 0], 'h:2027-02-09:h-study': [5, 1.5], 'h:2027-02-08:h-study': [5, 1.5], 'h:2027-02-07:h-cards': [5, 1], 'energy:2027-02-10': [5, null] } };
+  await show('Medium: something open', 'medium', '2026-12-23T17:58:00', one);
+  await show('Small: something open', 'small', '2026-12-23T17:58:00', one);
+  await show('Medium: day closed', 'medium', '2026-12-23T21:10:00', all);
+  await show('Small: day closed', 'small', '2026-12-23T21:10:00', all);
+  await show('Medium: free day, not checked in', 'medium', '2026-12-24T21:10:00', one);
+  await show('Small: free day', 'small', '2026-12-24T09:10:00', one);
+  await show('Large: phrase and route (February)', 'large', '2027-02-10T15:20:00', jan);
+  await show('Medium with Parameter "quote"', 'medium', '2027-02-10T15:20:00', jan, 'quote');
+  await show('Lock Screen: rectangular', 'accessoryRectangular', '2026-12-23T17:58:00', one);
+  await show('Lock Screen: circular', 'accessoryCircular', '2026-12-23T17:58:00', one);
+  await show('Lock Screen: inline', 'accessoryInline', '2026-12-23T17:58:00', one);
+  window.widgetsDone = true;
+})();
+</script>
+</body>
+</html>

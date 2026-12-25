@@ -1,0 +1,75 @@
+{
+  "format": "summit-plan",
+  "version": 1,
+  "note": "Demo plan with made-up data, for development and tests only. A real plan never belongs in this repository.",
+  "items": {
+    "meta:profile": { "name": "Sam", "year": 2027, "start": "2026-12-23", "currency": "$", "tz": "UTC", "bedtime": "11:30 pm", "studyTarget": 6, "scoreTarget": 80, "north": "Out of card debt, one course finished, and proof of both." },
+    "meta:money": { "surplus": 300, "cushionTarget": 1000, "paydays": [15, 30], "planStart": "2027-01", "variableBudget": 450 },
+    "meta:leash": { "level": 1, "levels": [
+      { "name": "Observe", "weeks": "Weeks 1 to 4", "rules": ["Log study and play hours every day.", "No play before the day's block."] },
+      { "name": "Earn", "weeks": "Weeks 5 to 8", "rules": ["Play hours never exceed study hours."] },
+      { "name": "Own", "weeks": "Week 9 on", "rules": ["Plan the week on Sunday and keep it."] }
+    ] },
+    "meta:quotes": ["One block. Then you can stop.", "Start late. Start small. Start.", "Beware of little expenses; a small leak will sink a great ship. — Benjamin Franklin"],
+    "meta:firmRule": "Approve nothing without one line: what it changes and how to undo it.",
+    "meta:lowday": ["Phone out of reach during the block.", "Short versions only."],
+
+    "area:money": { "name": "Money", "score": 4, "start": 4, "role": "Priority 1", "order": 1 },
+    "area:learning": { "name": "Learning", "score": 5, "start": 5, "role": "Priority 2", "order": 2 },
+    "area:work": { "name": "Work", "score": 6, "start": 6, "role": "Priority 3", "order": 3 },
+    "area:health": { "name": "Health", "score": 5, "start": 5, "role": "Maintenance", "order": 4 },
+
+    "goal:g-card": { "area": "money", "priority": 1, "order": 1, "widget": "snowball", "title": "Pay off the card", "why": "Interest eats the surplus.", "proof": "Balance at zero by December." },
+    "goal:g-cushion": { "area": "money", "priority": 0, "order": 2, "widget": "jar", "title": "Fill the cushion", "why": "Keeps an emergency off the card.", "proof": "Cushion full by March." },
+    "goal:g-grid": { "area": "money", "priority": 0, "order": 3, "widget": "grid", "title": "The 365 grid", "why": "The scoreboard for every extra payment.", "proof": "Most of the grid crossed off." },
+    "goal:g-budget": { "area": "money", "priority": 0, "order": 4, "widget": "spend", "title": "Prove the budget", "why": "One logged month shows whether the surplus is real.", "proof": "Every day of January logged." },
+    "goal:g-skill": { "area": "learning", "priority": 2, "order": 1, "widget": "phases", "title": "Learn to program", "why": "By hand first.", "proof": "Phase 1 exit test passed.",
+      "phases": [ { "name": "Fundamentals", "end": "2027-05-09", "exit": "Solve a timed problem without help." }, { "name": "Web and data", "end": "2027-09-05", "exit": "Explain a request from start to finish." } ] },
+    "goal:g-course": { "area": "learning", "priority": 0, "order": 2, "widget": "course", "course": "intro", "title": "Finish the intro course", "why": "Demanding problem sets.", "proof": "All units done." },
+    "goal:g-hours": { "area": "learning", "priority": 0, "order": 3, "widget": "hours", "title": "Six study hours a week", "why": "Hours move the finish date.", "proof": "Four-week average of six or more." },
+    "goal:g-eyes": { "area": "work", "priority": 3, "order": 1, "widget": "ledger", "title": "Know what I approve", "why": "Every approval gets one line.", "proof": "A ledger entry every Friday." },
+    "goal:g-ship": { "area": "work", "priority": 0, "order": 2, "widget": "count", "countKind": "shipped", "target": 3, "title": "Three improvements shipped", "why": "Learning counts when it is used.", "proof": "One per cycle." },
+    "goal:g-job": { "area": "work", "priority": 0, "order": 3, "widget": "stages", "title": "Next role", "why": "A step up.", "proof": "Offer accepted.", "stages": ["CV updated", "Three case studies", "Applying", "Offer accepted"] },
+    "goal:g-leash": { "area": "health", "priority": 0, "order": 1, "widget": "leash", "title": "The leash", "why": "Discipline is what stays.", "proof": "Level 3 held." },
+    "goal:g-sleep": { "area": "health", "priority": 0, "order": 2, "widget": "sleep", "habit": "h-bed", "title": "In bed on time", "why": "Sleep is part of the plan.", "proof": "Five nights a week." },
+    "goal:g-food": { "area": "health", "priority": 0, "order": 3, "widget": "streak", "habit": "h-food", "title": "Meals on plan", "why": "Energy comes from Sunday's prep.", "proof": "Most days on plan." },
+
+    "course:intro": { "name": "Intro course", "goal": "g-course", "units": ["0 Basics", "1 Conditionals", "2 Loops", "3 Files", "Final project"] },
+
+    "cycle:0": { "name": "Base camp", "label": "Kickoff", "start": "2026-12-23", "end": "2027-01-03", "p1": "Pick the cushion account.", "p2": "Two light study sessions.", "p3": "Rest." },
+    "cycle:1": { "name": "Camp 1", "label": "Cycle 1", "start": "2027-01-04", "end": "2027-03-28", "review": "2027-04-04", "p1": "Cushion full.", "p2": "Units 0 to 2.", "p3": "Approval rule live." },
+    "cycle:2": { "name": "Camp 2", "label": "Cycle 2", "start": "2027-04-05", "end": "2027-06-27", "review": "2027-07-04", "p1": "Card under half.", "p2": "Course finished.", "p3": "First improvement shipped." },
+    "cycle:3": { "name": "Camp 3", "label": "Cycle 3", "start": "2027-07-05", "end": "2027-09-26", "review": "2027-10-03", "p1": "Keep paying.", "p2": "Phase 2 under way.", "p3": "Second improvement." },
+    "cycle:4": { "name": "Summit", "label": "Cycle 4", "start": "2027-10-04", "end": "2027-12-26", "review": "2028-01-02", "p1": "Card at zero.", "p2": "Phase 2 exit test.", "p3": "Year report." },
+
+    "ms:m01": { "date": "2027-01-31", "goal": "g-budget", "title": "January spending fully logged" },
+    "ms:m02": { "date": "2027-03-28", "goal": "g-cushion", "title": "Cushion full" },
+
+    "task:d-study": { "title": "Study block", "note": "By hand, no assistant.", "low": "Twenty minutes: reread notes.", "group": "study", "goal": "g-course", "at": "16:00", "mins": 45, "link": "study", "rule": { "dow": [1, 2, 3, 4, 5] }, "from": "2026-12-23" },
+    "task:d-walk": { "title": "Walk", "note": "Thirty minutes outside.", "low": "Ten minutes.", "group": "body", "goal": "g-food", "at": "07:30", "rule": { "daily": true }, "from": "2026-12-23" },
+    "task:d-approve": { "title": "Clear approvals in one batch", "note": "One line each.", "group": "firm", "goal": "g-eyes", "at": "11:00", "rule": { "dow": [1] }, "from": "2026-12-23" },
+    "task:d-report": { "title": "Weekly report and ledger entry", "group": "firm", "goal": "g-eyes", "at": "15:00", "link": "ledger", "rule": { "dow": [5] }, "from": "2026-12-23" },
+    "task:d-review": { "title": "Weekly review", "note": "Score the week, set the next one.", "low": "Three numbers only.", "group": "life", "goal": "g-leash", "at": "18:00", "mins": 20, "link": "reflect", "rule": { "dow": [0] }, "from": "2026-12-23" },
+    "task:d-payday": { "title": "Payday: move the money", "note": "Then cross off boxes.", "group": "money", "goal": "g-grid", "at": "12:00", "link": "move", "rule": { "dom": [15, 30] }, "from": "2026-12-23" },
+    "task:d-statement": { "title": "Log the card balance", "group": "money", "goal": "g-card", "at": "12:30", "link": "balance", "rule": { "dom": [13] }, "from": "2026-12-23" },
+
+    "habit:h-cards": { "name": "No card purchases", "short": "Cards", "icon": "card", "goal": "g-card", "kind": "check", "weekTarget": 7, "order": 1 },
+    "habit:h-spend": { "name": "Spending logged", "short": "Spend", "icon": "receipt", "goal": "g-budget", "kind": "check", "weekTarget": 7, "order": 2 },
+    "habit:h-bed": { "name": "In bed on time", "short": "Bed", "icon": "moon", "goal": "g-sleep", "kind": "check", "weekTarget": 5, "order": 3 },
+    "habit:h-food": { "name": "Meals on plan", "short": "Food", "icon": "bowl", "goal": "g-food", "kind": "check", "weekTarget": 6, "order": 4 },
+    "habit:h-noplay": { "name": "No play before the block", "short": "No play", "icon": "pad", "goal": "g-leash", "kind": "check", "weekTarget": 7, "order": 5 },
+    "habit:h-study": { "name": "Study hours", "short": "Study", "goal": "g-hours", "kind": "num", "unit": "h", "weekTarget": 6, "order": 6 },
+    "habit:h-game": { "name": "Play hours", "short": "Play", "goal": "g-leash", "kind": "num", "unit": "h", "weekTarget": 0, "limit": true, "order": 7 },
+
+    "debt:card": { "name": "Card", "balance": 4000, "pay": 250, "base": 250, "rate": 0.24, "order": 1, "attack": true },
+    "debt:loan": { "name": "Loan", "balance": 6000, "pay": 200, "rate": 0.12, "order": 2, "attack": false },
+
+    "bud:i1": { "name": "Salary", "type": "income", "amount": 2500, "order": 1 },
+    "bud:e1": { "name": "Rent", "type": "expense", "amount": 900, "order": 2 },
+    "bud:e2": { "name": "Food", "type": "expense", "amount": 350, "order": 3, "variable": true },
+    "bud:e3": { "name": "Transport", "type": "expense", "amount": 100, "order": 4, "variable": true },
+    "bud:e4": { "name": "Everything else", "type": "expense", "amount": 400, "order": 5 },
+    "bud:c1": { "name": "Card minimum", "type": "card", "amount": 250, "order": 6 },
+    "bud:c2": { "name": "Loan payment", "type": "card", "amount": 200, "order": 7 }
+  }
+}

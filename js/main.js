@@ -401,7 +401,8 @@ setInterval(() => {
   UI._day = D.today();
   render('nav');
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  if (!Store.hasPlan() && local) fetch('../private/plan.json').then(r => r.ok ? r.text() : null).then(t => { if (t) loadPlanText(t); }).catch(() => { /* no local plan file */ });
+  /* on a development machine: a real plan if one is served at /private/, otherwise the demo plan in dev/ */
+  if (!Store.hasPlan() && local) fetch('/private/plan.json').then(r => r.ok ? r : fetch('dev/sample-plan.json')).then(r => r.ok ? r.text() : null).then(t => { if (t) loadPlanText(t); }).catch(() => { /* no local plan file */ });
   if (Sync.cfg()) Sync.run();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || local)) navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
 })();

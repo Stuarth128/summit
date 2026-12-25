@@ -1,0 +1,54 @@
+# Summit
+
+A personal year planner: an installable web app (PWA) with no build step. Plain HTML, CSS and classic
+JavaScript files, served as they are by GitHub Pages from the root of the `main` branch. A push to `main`
+is a release.
+
+## The rule that matters most
+
+This repository is public. It must never contain personal data: no names, employers, money figures, goals,
+task titles or account names belonging to the person who uses it. Their plan lives in a separate private
+repository that the app reads at run time with a token the user enters on each device. Everything personal
+goes there, never here. Before every commit, search the changed files for anything that looks personal.
+
+## Layout
+
+- `index.html`, `css/app.css`: the shell and all styles (dark first, one accent colour).
+- `js/core.js`: dates (`D`), the key-value store (`Store`), sync (`Sync`), schedule logic (`P`), money (`M`).
+- `js/ui.js`: icons, drawings, charts, the sheet and form helpers.
+- `js/widgets.js`, `js/views.js`, `js/pages.js`: the screens. Today shows one next action at a time.
+- `js/main.js`: actions, forms, events, startup.
+- `sw.js`: service worker, network first. Bump `VERSION` in it with every change to the app files, or
+  installed copies keep the old ones.
+- `widget.js`: a script the user copies from the app into Scriptable (iPhone widgets). The app fills in the
+  `__PLACEHOLDER__` values when copying.
+- `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
+  `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.
+
+## Data model
+
+Every record is `key -> [timestamp, value]`. Plan records have timestamp 0; the user's changes carry the
+time they were made; a null value means deleted. Two devices merge by keeping the newer record of each key.
+Keys in use: `meta:*`, `area:`, `goal:`, `course:`, `cycle:`, `ms:`, `task:`, `habit:`, `debt:`, `bud:`,
+`done:<date>:<taskId>`, `h:<date>:<habitId>`, `skip:<date>:<taskId>`, `energy:<date>`, `spend:<date>:<id>`,
+`box:<n>`, `led:<id>`, `bal:<debt>:<month>`, `focus:now`, `push:<device>`.
+
+Sync reads `plan.json` and `inbox.jsonl` and reads and writes `state.json` and `widget.json` in the private
+repository through the GitHub Contents API. The same matching rules (`P.matches`, `P.tasksOn`) exist in
+`widget.js` and in the private repository's sender scripts; change them together.
+
+## Running and testing
+
+    python3 -m http.server 8765        # then open http://localhost:8765/
+
+On localhost the app loads `dev/sample-plan.json` by itself when no plan is stored. Check changes at a phone
+width (375 by 812) in both light and dark, and watch the console. There is no test suite; test by using it.
+
+## Design direction
+
+Function first. Very little on screen, one next action at a time, details behind a tap. It has to be quick
+and pleasant enough to open every day. Do not add explanations, dashboards or settings to the main screens.
+
+## Writing in the app
+
+Short, plain sentences. No exclamation marks. Sentence case. No spaces around em dashes.
