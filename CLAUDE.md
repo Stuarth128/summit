@@ -17,6 +17,8 @@ goes there, never here. Before every commit, search the changed files for anythi
 - `js/core.js`: dates (`D`), the key-value store (`Store`), sync (`Sync`), schedule logic (`P`), money (`M`).
 - `js/ui.js`: icons, drawings, charts, the sheet and form helpers.
 - `js/widgets.js`, `js/views.js`, `js/pages.js`: the screens. Today shows one next action at a time.
+- `js/game.js`: the Level page (XP, challenges, days clean), the Money tab, the journal, photo storage and the
+  motion helpers (`FX`). It loads before `main.js`; its actions are merged in there as `GameActions`.
 - `js/main.js`: actions, forms, events, startup.
 - `sw.js`: service worker, network first. Bump `VERSION` in it with every change to the app files, or
   installed copies keep the old ones.
@@ -31,7 +33,12 @@ Every record is `key -> [timestamp, value]`. Plan records have timestamp 0; the 
 time they were made; a null value means deleted. Two devices merge by keeping the newer record of each key.
 Keys in use: `meta:*`, `area:`, `goal:`, `course:`, `cycle:`, `ms:`, `task:`, `habit:`, `debt:`, `bud:`,
 `done:<date>:<taskId>`, `h:<date>:<habitId>`, `skip:<date>:<taskId>`, `energy:<date>`, `spend:<date>:<id>`,
-`box:<n>`, `led:<id>`, `bal:<debt>:<month>`, `focus:now`, `push:<device>`.
+`box:<n>`, `led:<id>`, `bal:<debt>:<month>`, `focus:now`, `push:<device>`, `sq:<date>:<id>` (a side quest done),
+`j:<date>` (journal line; its photo stays in IndexedDB on the device), `chal:<id>` (`{habit, days, start}`).
+
+XP and the level are never stored. `G.tally()` in `core.js` works them out from the records every time, so an
+undone record takes its XP back and two devices always agree. Habit flags the game layer reads: `vice` (shown
+as days clean), `body` with `dayTarget` (sleep, water), `xp` (points per unit of a number habit).
 
 Sync reads `plan.json` and `inbox.jsonl` and reads and writes `state.json` and `widget.json` in the private
 repository through the GitHub Contents API. The same matching rules (`P.matches`, `P.tasksOn`) exist in
@@ -48,6 +55,10 @@ width (375 by 812) in both light and dark, and watch the console. There is no te
 
 Function first. Very little on screen, one next action at a time, details behind a tap. It has to be quick
 and pleasant enough to open every day. Do not add explanations, dashboards or settings to the main screens.
+
+Motion: screens rise in with a short stagger, the bottom bar's highlight slides, numbers marked `data-count`
+roll up, and tab changes use the View Transitions API where it exists. Use the `--out` and `--spring` easings.
+Everything must still work with reduced motion.
 
 ## Writing in the app
 

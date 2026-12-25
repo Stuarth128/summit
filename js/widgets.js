@@ -1,9 +1,11 @@
 'use strict';
 /* Summit: shared state, goal progress and the goal widgets. */
 
+/* pages that are opened from a tab and light that tab up in the bar */
+const PARENT = { level: 'today', journal: 'today' };
 const UI = { tab: 'today', date: D.today(), planner: 'week', pdate: D.today(), hdate: D.today(), area: 'all', reflect: 'week', rdate: D.today() };
 const GROUPS = { firm: 'Firm', study: 'Study', money: 'Money', body: 'Body', life: 'Life' };
-const TABS = [['today', 'Today'], ['goals', 'Goals'], ['planner', 'Plan'], ['progress', 'Stats'], ['more', 'More']];
+const TABS = [['today', 'Today'], ['goals', 'Goals'], ['money', 'Money'], ['planner', 'Plan'], ['more', 'More']];
 
 const goals = () => Store.list('goal:');
 const areas = () => Store.list('area:');
@@ -81,7 +83,7 @@ const W = {
       <div class="pace"><span>Floor pace today</span>${meter(pctOf(val + credit, Math.max(floor, 1)), val + credit >= floor ? 'good' : 'warn')}<span class="pace-n">${money(val + credit)} / ${money(floor)}</span></div>
       <div class="pace"><span>Full-grid pace today</span>${meter(pctOf(val + credit, Math.max(full, 1)), 's2')}<span class="pace-n">${money(val + credit)} / ${money(full)}</span></div>
       <p class="fine">Floor for the year: ${money(yearFloor)} (${pctOf(yearFloor, total)}% of the grid). Full grid: ${money(total)}.${credit ? ' ' + money(credit) + ' moved is waiting for a box that fits.' : ''}</p>
-      <div class="btnrow"><button class="btn primary" data-act="moveMoney">Log a money move</button><button class="btn" data-act="openGrid">Open the grid</button></div>
+      <div class="btnrow">${g && g.bare ? '' : '<button class="btn primary" data-act="moveMoney">Log a money move</button>'}<button class="btn" data-act="openGrid">Open the grid</button></div>
     </div>`;
   },
   snowball(g) {
@@ -107,14 +109,14 @@ const W = {
     const m = M.meta(), now = M.cushionNow(), rows = M.project(null, 24), r = rows.find(x => x.cushion >= m.cushionTarget);
     return `<div class="w-jar">${Art.jar(pctOf(now, m.cushionTarget))}<div><b class="big">${money(now)}</b><span>of ${money(m.cushionTarget)}</span>
       <p class="fine">The first ${money(m.cushionTarget)} you log goes here. ${now >= m.cushionTarget ? 'Full. Everything after this goes to the cards.' : (r ? 'Full in ' + D.monthName(r.ym, true) + ' at the floor pace.' : '')}</p>
-      <button class="btn" data-act="moveMoney">Log a money move</button></div></div>`;
+      ${g && g.bare ? '' : '<button class="btn" data-act="moveMoney">Log a money move</button>'}</div></div>`;
   },
   spend(g) {
     const t = D.today(), ym = t.slice(0, 7), m = M.meta(), spent = M.spendMonth(ym), b = M.budget(), diff = Math.abs(b.surplus - m.surplus) > 1;
     return `<div class="w-spend"><div class="statrow"><div><b>${money(spent)}</b><span>logged in ${D.monthName(ym, true)}</span></div><div><b>${money(m.variableBudget)}</b><span>food and gas budget</span></div></div>
       ${meter(pctOf(spent, Math.max(m.variableBudget, 1)), spent > m.variableBudget ? 'crit' : 'good')}
       <p class="fine">${spent > m.variableBudget ? 'Over budget by ' + money(spent - m.variableBudget) + '. That comes out of the surplus.' : money(m.variableBudget - spent) + ' left this month.'}</p>
-      <div class="btnrow"><button class="btn primary" data-act="addSpend">Log spending</button><button class="btn" data-act="addBudget">Add a budget line</button></div>
+      <div class="btnrow">${g && g.bare ? '' : '<button class="btn primary" data-act="addSpend">Log spending</button>'}<button class="btn" data-act="addBudget">Add a budget line</button></div>
       <details class="more"><summary>Budget: ${money(b.income)} in, ${money(b.out)} out, ${money(b.surplus)} surplus</summary>
       ${diff ? `<p class="fine">The plan uses a surplus of ${money(m.surplus)}. <button class="link" data-act="useSurplus">Use ${money(b.surplus)}</button></p>` : ''}
       <ul class="plain">${b.lines.map(l => `<li data-act="editBudget" data-id="${esc(l.id)}" role="button" tabindex="0"><div><b>${esc(l.name)}</b><small>${esc(l.note || '')}</small></div><span class="${l.type === 'income' ? 'pos' : ''}">${l.type === 'income' ? '+' : ''}${money(l.amount)}</span></li>`).join('')}</ul></details></div>`;

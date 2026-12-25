@@ -287,6 +287,73 @@ const M = {
   }
 };
 
+/* ---------- the game layer: experience is always worked out from what was recorded, never stored ---------- */
+const G = {
+  QUESTS: ['Ten minutes of tidying the place you work.', 'A ten-minute walk outside, no phone.', 'Read ten pages of a real book.', 'Write down tomorrow\'s first step.', 'Stretch for five minutes.', 'Clear one thing you have been avoiding for a week.', 'Message someone you have not spoken to this month.'],
+  RANKS: ['Base camp', 'Foothills', 'Tree line', 'Ridge', 'High camp', 'Summit push', 'Summit'],
+  need(l) { return 50 * l * (l - 1); },
+  levelOf(xp) { let l = 1; while (G.need(l + 1) <= xp && l < 999) l++; return l; },
+  rank(l) { return G.RANKS[Math.min(G.RANKS.length - 1, Math.floor((l - 1) / 5))]; },
+  quests() { const q = Store.get('meta:quests'); return q && q.length ? q : G.QUESTS; },
+  /* experience earned, in total or between two dates; things without a date only count in the total */
+  tally(from, to) {
+    const kv = Store.all(), by = { tasks: 0, study: 0, checks: 0, money: 0, extra: 0 }, hab = {}, per = Number(M.meta().xpPer) || 5;
+    const inR = d => !from || (d >= from && d <= to);
+    for (const k in kv) {
+      const v = kv[k][1]; if (v == null) continue;
+      if (k.startsWith('done:')) { if (inR(k.slice(5, 15))) by.tasks += 20 * (Number(v) || 0); }
+      else if (k.startsWith('h:')) {
+        if (!inR(k.slice(2, 12))) continue;
+        const id = k.slice(13), h = id in hab ? hab[id] : (hab[id] = Store.get('habit:' + id) || null);
+        if (!h || h.limit) continue;
+        if (h.kind === 'num') {
+          const n = Number(v) || 0;
+          if (h.body) { if (n >= (h.dayTarget || 1)) by.checks += 5; }
+          else if (h.xp != null) by.extra += h.xp * n;
+          else if (h.unit === 'h') by.study += 30 * n;
+        } else if (v) by.checks += 5;
+      }
+      else if (k.startsWith('box:')) { if (inR(String(v).slice(0, 10))) by.money += Number(k.slice(4)) / per; }
+      else if (k.startsWith('sq:')) { if (inR(k.slice(3, 13))) by.extra += 10; }
+      else if (k.startsWith('j:')) { if (inR(k.slice(2, 12)) && v.text) by.extra += 10; }
+      else if (k.startsWith('unit:')) { if (inR(String(v).slice(0, 10))) by.extra += 50; }
+      else if (k.startsWith('led:')) { if (v.date && inR(v.date)) by.extra += 15; }
+      else if (k.startsWith('chal:')) { const c = G.chalState(v); if (c.state === 'done' && inR(D.add(v.start, v.days - 1))) by.extra += v.days * 15; }
+      else if (!from && k.startsWith('ms:')) { if (v.done) by.extra += 40; }
+      else if (!from && k.startsWith('phase:')) by.extra += 250 * (Number(v) || 0);
+    }
+    let total = 0; for (const n in by) { by[n] = Math.round(by[n]); total += by[n]; }
+    return { total, by };
+  },
+  state() {
+    const xp = G.tally().total, level = G.levelOf(xp), base = G.need(level), span = G.need(level + 1) - base;
+    return { xp, level, into: xp - base, span, toNext: span - (xp - base), pct: Math.round((xp - base) / span * 100), rank: G.rank(level) };
+  },
+  /* a challenge: one check-in habit, every day, for a number of days. One missed day ends it. */
+  chalState(c) {
+    const t = D.today(); let n = 0;
+    for (let i = 0; i < c.days; i++) {
+      const d = D.add(c.start, i); if (d > t) break;
+      if (P.hv(d, c.habit)) n++; else if (d < t) return { state: 'failed', n, missed: d };
+    }
+    return { state: n >= c.days ? 'done' : 'active', n };
+  },
+  challenge() {
+    const list = Store.list('chal:').sort((a, b) => a.start < b.start ? 1 : a.start > b.start ? -1 : (a.id < b.id ? 1 : -1));
+    if (!list.length) return null;
+    const c = list[0], h = Store.get('habit:' + c.habit) || {};
+    return Object.assign({ name: h.name || '', today: !!P.hv(D.today(), c.habit), won: list.filter(x => G.chalState(x).state === 'done').length }, c, G.chalState(c));
+  },
+  /* the longest run of days in a row a habit was checked */
+  bestRun(id) {
+    const days = [], kv = Store.all(), tail = ':' + id;
+    for (const k in kv) if (k.startsWith('h:') && k.endsWith(tail) && k.length === 12 + tail.length && kv[k][1]) days.push(k.slice(2, 12));
+    days.sort(); let best = 0, run = 0, prev = '';
+    days.forEach(d => { run = prev && D.add(prev, 1) === d ? run + 1 : 1; if (run > best) best = run; prev = d; });
+    return best;
+  }
+};
+
 /* a small summary other tools (an iPhone widget, for example) can read from the private repository */
 function widgetSummary() {
   const t = D.today(); const mon = D.monday(t); const pr = P.profile();
@@ -296,6 +363,7 @@ function widgetSummary() {
     today: { done: ds.done, total: ds.total }, weekScore: ws.pct,
     studyHours: P.weekSum('h-study', mon), studyTarget: pr.studyTarget || 8, gamingHours: P.weekSum('h-game', mon),
     moved: M.moved(), floor: Math.round(M.floorTarget(t)), full: Math.round(M.fullTarget(t)), gridTotal: M.gridTotal(),
-    leashLevel: (Store.get('meta:leash', {}).level) || 1
+    leashLevel: (Store.get('meta:leash', {}).level) || 1,
+    level: G.state().level, xp: G.state().xp
   };
 }

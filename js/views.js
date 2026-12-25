@@ -23,7 +23,7 @@ function sortedTasks(d) {
 /* days in a row on which you showed up: any action or check-in counts */
 function showStreak() {
   const seen = {}, kv = Store.all();
-  for (const k in kv) { if (kv[k][1] == null) continue; if (k.startsWith('done:')) seen[k.slice(5, 15)] = 1; else if (k.startsWith('h:')) seen[k.slice(2, 12)] = 1; }
+  for (const k in kv) { if (kv[k][1] == null) continue; if (k.startsWith('done:')) seen[k.slice(5, 15)] = 1; else if (k.startsWith('h:')) seen[k.slice(2, 12)] = 1; else if (k.startsWith('sq:')) seen[k.slice(3, 13)] = 1; else if (k.startsWith('j:')) seen[k.slice(2, 12)] = 1; }
   let d = D.today(), n = 0;
   if (!seen[d]) d = D.add(d, -1);
   while (seen[d] && n < 800) { n++; d = D.add(d, -1); }
@@ -76,6 +76,7 @@ Views.today = () => {
   return `<header class="t-head"><div><p class="eyebrow">${esc(P.label(d) || D.fmt(d, { month: 'long', year: 'numeric' }))}</p><h1>${title}</h1><p class="t-sub">${D.fmt(d, { weekday: 'short', month: 'short', day: 'numeric' })}</p></div>
     <div class="t-tools"><span class="pill streak ${st.today ? 'lit' : ''}" data-tip="Days in a row you showed up">${icon('flame')}<b>${st.n}</b></span>
       <button class="pill lowbtn ${low ? 'on' : ''}" data-act="energy" data-v="${low ? 'normal' : 'low'}" aria-pressed="${low}">${icon('battery')}<span>Low day</span></button></div></header>
+  ${xpLine()}
   <div class="daybar"><button class="iconbtn sm" data-act="todayNav" data-d="-1" aria-label="Previous day">${icon('left')}</button>
     <div class="segs" role="img" aria-label="${num(doneN)} of ${ts.length} done">${ts.length ? ts.map(x => { const dv = P.done(d, x.id); return '<i class="' + (dv >= 1 ? 'on' : dv > 0 ? 'half' : '') + '"></i>'; }).join('') : '<i class="rest"></i>'}</div>
     <b class="daycount">${ts.length ? num(doneN) + '/' + ts.length : 'free'}</b>
@@ -83,11 +84,13 @@ Views.today = () => {
   ${d !== t ? '<button class="link center" data-act="backToday">Back to today</button>' : ''}
   ${hero}
   ${d === t ? countdownLine(open.length, st.today) : ''}
+  ${questCard(d, low, ts)}
   ${open.length > 1 ? '<section><h4 class="lbl">Up next</h4><ul class="queue">' + open.slice(1).map(x => qRow(x, d)).join('') + '</ul></section>' : ''}
   ${done.length ? '<details class="donebox"><summary>Done · ' + done.length + '</summary><ul class="queue">' + done.map(x => qRow(x, d)).join('') + '</ul></details>' : ''}
   <section><h4 class="lbl">Check in</h4><div class="checkin">${checks.map(h => { const on = !!P.hv(d, h.id); return `<button class="ci ${on ? 'on' : ''}" data-act="habitToggle" data-id="${esc(h.id)}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(h.name)}" data-tip="${esc(h.name)}"><i>${icon(on ? 'check' : (h.icon || 'check'))}</i><span>${esc(h.short || h.name)}</span></button>`; }).join('')}</div></section>
   <section class="hours">${nums.map(h => { const step = h.unit === 'h' ? 0.5 : 1; return `<div class="hour"><span>${esc(h.short || h.name)}</span><b>${num(P.hv(d, h.id))}<small>${h.unit ? esc(h.unit) : ''}</small></b>
       <div class="pm"><button data-act="habitStep" data-id="${esc(h.id)}" data-date="${d}" data-d="-${step}" aria-label="Less ${esc(h.name)}">−</button><button data-act="habitStep" data-id="${esc(h.id)}" data-date="${d}" data-d="${step}" aria-label="More ${esc(h.name)}">+</button></div></div>`; }).join('')}</section>
+  ${journalLine(d)}
   <div class="playline ${v.ok ? 'ok' : 'no'}"><span class="status ${v.ok ? 'good' : 'crit'}">${icon(v.ok ? 'check' : 'x')}${v.ok ? 'Clear to play' : 'Not yet'}</span><small>${v.ok ? 'Study ' + num(v.study) + ' h · play ' + num(v.game) + ' h this week' : esc(v.why[0])}</small></div>
   ${spent ? '<button class="spentline" data-act="showSpend" data-date="' + d + '"><span>Spent</span><b>' + money(spent) + '</b></button>' : ''}`;
 };
@@ -168,7 +171,7 @@ Views.progress = () => {
       series: [{ name: 'Statement', cls: 's1', values: months.map(ym => act[ym] == null ? null : act[ym]) }, { name: 'Plan', cls: 'neutral', dashed: true, values: rows.map(r => r.bal[d0.id]) }] });
   }
   const hs = Store.list('habit:').filter(h => !h.limit), ws = scores[11];
-  return `<header class="page-head"><h1>Stats</h1></header>
+  return `<header class="page-head sub-head">${backBtn()}<h1>Stats</h1></header>
   <section class="bento stats"><div class="bcard hot"><span class="bico">${icon('flame')}</span><b class="bpct">${st.n}</b><small>day streak</small></div>
     <div class="bcard"><b class="bpct">${ws == null ? 0 : ws}<small>%</small></b>${meter(ws || 0, 'acc')}<small>week score · target ${pr.scoreTarget || 85}</small></div>
     <div class="bcard"><b class="bpct">${num(study[11])}<small>h</small></b>${meter(pctOf(study[11], tg), 'acc')}<small>study · target ${tg}</small></div>
@@ -188,7 +191,8 @@ Views.more = () => {
   const tile = (act, attrs, ic, name, sub) => `<button class="mtile" data-act="${act}" ${attrs}><i>${icon(ic)}</i><b>${name}</b><small>${esc(sub)}</small></button>`;
   return `<header class="page-head"><h1>More</h1></header>
   <section class="card route-card">${Art.route(routeProgress(t), c ? c.name : '')}<div class="route-meta"><div><b>${esc(c ? c.name : 'Not started yet')}</b><span>${esc(pr.north || '')}</span></div><div><b>${left}</b><span>days left</span></div></div></section>
-  <div class="menu">${tile('tab', 'data-tab="habits"', 'habits', 'Habits', 'Week grid and streaks')}${tile('tab', 'data-tab="overview"', 'wheel', 'Wheel of Life', 'Re-score your eight areas')}
+  <div class="menu">${tile('tab', 'data-tab="level"', 'bolt', 'Level', 'Lv ' + G.state().level + ' · challenges and XP')}${tile('tab', 'data-tab="progress"', 'progress', 'Stats', 'Scores, hours and money charts')}
+    ${tile('tab', 'data-tab="journal"', 'reflect', 'Journal', 'One line a day')}${tile('tab', 'data-tab="habits"', 'habits', 'Habits', 'Week grid and streaks')}${tile('tab', 'data-tab="overview"', 'wheel', 'Wheel of Life', 'Re-score your eight areas')}
     ${tile('tab', 'data-tab="reflect"', 'reflect', 'Reflect', 'Weekly and 12-week reviews')}${tile('syncTap', '', 'sync', 'Sync', syncText)}
     ${tile('pushSetup', '', 'bell', 'Nudges', Push.on() ? 'On for this device' : 'Off')}${tile('widgetSetup', '', 'today', 'Widget', 'Next task on the Home Screen')}<a class="mtile" href="reminders.ics"><i>${icon('planner')}</i><b>Reminders</b><small>Add them to Calendar</small></a>${tile('settings', '', 'gear', 'Settings', 'Theme, targets, backup')}</div>`;
 };

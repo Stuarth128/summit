@@ -38,8 +38,23 @@ function render(why) {
   v.innerHTML = (Views[UI.tab] || Views.today)();
   v.dataset.tab = UI.tab;
   Push.badge();
-  const active = TABS.some(t => t[0] === UI.tab) ? UI.tab : 'more';
+  const active = TABS.some(t => t[0] === UI.tab) ? UI.tab : (PARENT[UI.tab] || 'more');
   nav.querySelectorAll('button[data-tab]').forEach(b => { const on = b.dataset.tab === active; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  FX.nav(); Photos.hydrate(v);
+  const gs = G.state(), key = gs.level + ':' + gs.pct;
+  if (UI.tab === 'today' && UI._xp && UI._xp.key !== key) FX.bar(UI._xp.level === gs.level ? UI._xp.pct : 0);
+  UI._xp = { key, level: gs.level, pct: gs.pct };
+}
+/* after a change: show what was earned, and mark a new level once */
+let lastXp = null;
+function xpCheck(why) {
+  if (!Store.hasPlan()) return;
+  const s = G.state(); let seen = null;
+  try { seen = Number(localStorage.getItem('summit.lvl')) || null; } catch (e) { /* not saved */ }
+  if (why === 'set' && lastXp != null && s.xp > lastXp) FX.xp(s.xp - lastXp);
+  if (why === 'set' && seen && s.level > seen) FX.levelUp(s);
+  if (seen !== s.level) { try { localStorage.setItem('summit.lvl', s.level); } catch (e) { /* not saved */ } }
+  lastXp = s.xp;
 }
 function complete(id, date, val, mins) {
   const t = Store.get('task:' + id) || {};
@@ -56,8 +71,8 @@ function complete(id, date, val, mins) {
   else if (t.link === 'balance') Forms.balance();
   else if (t.link === 'reflect') { UI.rdate = date; go('reflect'); }
 }
-function celebrate() {
-  toast('Day closed.');
+function celebrate(quiet) {
+  if (!quiet) toast('Day closed.');
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const box = document.createElement('div'); box.className = 'burst';
   for (let i = 0; i < 20; i++) {
@@ -71,7 +86,10 @@ function celebrate() {
 function go(tab) {
   UI.tab = tab; const v = document.getElementById('view');
   try { if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); } catch (e) { /* not allowed here */ }
-  render('nav'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); window.scrollTo(0, 0);
+  const paint = () => { render('nav'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); window.scrollTo(0, 0); FX.count(v); };
+  /* where the browser can, the old screen fades out under the new one */
+  if (document.startViewTransition && !reducedMotion() && document.visibilityState === 'visible') { try { document.startViewTransition(paint); return; } catch (e) { /* fall through */ } }
+  paint();
 }
 function syncDot() {
   const b = document.getElementById('syncbtn'); if (!b) return;
@@ -147,7 +165,7 @@ const Forms = {
   },
   habit(id) {
     const h = id ? Store.get('habit:' + id) : { kind: 'check', weekTarget: 7 };
-    Sheet.form(id ? 'Edit habit' : 'New habit', [{ k: 'name', label: 'Habit' }, { k: 'short', label: 'Short label' }, { k: 'kind', label: 'Tracked as', type: 'select', options: [['check', 'Done or not'], ['num', 'A number']] }, { k: 'unit', label: 'Unit (numbers only)', placeholder: 'h' }, { k: 'weekTarget', label: 'Target per week', type: 'number' }, { k: 'limit', label: 'This is a limit, not a target', type: 'checkbox' }, { k: 'goal', label: 'Linked goal', type: 'select', options: goalOptions() }], h,
+    Sheet.form(id ? 'Edit habit' : 'New habit', [{ k: 'name', label: 'Habit' }, { k: 'short', label: 'Short label' }, { k: 'kind', label: 'Tracked as', type: 'select', options: [['check', 'Done or not'], ['num', 'A number']] }, { k: 'unit', label: 'Unit (numbers only)', placeholder: 'h' }, { k: 'weekTarget', label: 'Target per week', type: 'number' }, { k: 'limit', label: 'This is a limit, not a target', type: 'checkbox' }, { k: 'vice', label: 'Count it as days clean on the Level page', type: 'checkbox' }, { k: 'goal', label: 'Linked goal', type: 'select', options: goalOptions() }], h,
       v => { if (!v.name) return; Store.set('habit:' + (id || 'h' + Store.uid()), Object.assign({ order: 99 }, h, v)); }, id ? () => Store.del('habit:' + id) : null);
   },
   ms(id, date) {
@@ -206,8 +224,8 @@ const Forms = {
       v => { const o = Object.assign({}, Store.get('meta:money', {}), { surplus: v.surplus || 0, cushionTarget: v.cushionTarget || 0, variableBudget: v.variableBudget || 0, paydays: String(v.pd).split(/[^0-9]+/).filter(Boolean).map(Number) }); if (!o.paydays.length) o.paydays = [15, 30]; Store.set('meta:gridCredit', v.credit || 0, true); Store.set('meta:money', o); });
   },
   rules() {
-    Sheet.form('Rules and low-day list', [{ k: 'rule', label: 'Approval rule', type: 'textarea' }, { k: 'low', label: 'Low-day protocol, one line each', type: 'textarea' }, { k: 'quotes', label: 'Widget phrases, one line each', type: 'textarea' }], { rule: Store.get('meta:firmRule', ''), low: (Store.get('meta:lowday', []) || []).join('\n'), quotes: (Store.get('meta:quotes', []) || []).join('\n') },
-      v => { Store.set('meta:firmRule', v.rule, true); Store.set('meta:quotes', v.quotes.split('\n').map(x => x.trim()).filter(Boolean), true); Store.set('meta:lowday', v.low.split('\n').map(x => x.trim()).filter(Boolean)); });
+    Sheet.form('Rules and low-day list', [{ k: 'rule', label: 'Approval rule', type: 'textarea' }, { k: 'low', label: 'Low-day protocol, one line each', type: 'textarea' }, { k: 'quotes', label: 'Widget phrases, one line each', type: 'textarea' }, { k: 'quests', label: 'Side quests, one line each', type: 'textarea', hint: 'Small optional things for low and free days. Leave empty for the built-in list.' }], { quests: (Store.get('meta:quests', []) || []).join('\n'), rule: Store.get('meta:firmRule', ''), low: (Store.get('meta:lowday', []) || []).join('\n'), quotes: (Store.get('meta:quotes', []) || []).join('\n') },
+      v => { Store.set('meta:quests', v.quests.split('\n').map(x => x.trim()).filter(Boolean), true); Store.set('meta:firmRule', v.rule, true); Store.set('meta:quotes', v.quotes.split('\n').map(x => x.trim()).filter(Boolean), true); Store.set('meta:lowday', v.low.split('\n').map(x => x.trim()).filter(Boolean)); });
   },
   sync() {
     const c = Sync.cfg() || { branch: 'main' };
@@ -235,7 +253,7 @@ const Actions = {
   pickDay(el) { UI.pdate = el.dataset.date; render('nav'); },
   quickAdd() {
     const d = UI.tab === 'today' ? UI.date : D.today(), b = (act, attrs, ic, name) => '<button class="mtile" data-act="' + act + '" ' + attrs + '><i>' + icon(ic) + '</i><b>' + name + '</b></button>';
-    Sheet.open('Add', '<div class="menu">' + b('addSpend', 'data-date="' + d + '"', 'receipt', 'Spending') + b('moveMoney', '', 'coins', 'Money move') + b('addLedger', 'data-kind="approval" data-date="' + d + '"', 'check', 'Approval line') + b('addLedger', 'data-kind="report" data-date="' + d + '"', 'reflect', 'Ledger entry') + b('addTask', 'data-date="' + d + '"', 'plus', 'Task') + b('logBalance', '', 'card', 'Card balance') + '</div>', { noFocus: true });
+    Sheet.open('Add', '<div class="menu">' + b('quickSpend', 'data-date="' + d + '"', 'receipt', 'Spending') + b('moveMoney', '', 'coins', 'Money move') + b('addLedger', 'data-kind="approval" data-date="' + d + '"', 'check', 'Approval line') + b('addLedger', 'data-kind="report" data-date="' + d + '"', 'reflect', 'Ledger entry') + b('addTask', 'data-date="' + d + '"', 'plus', 'Task') + b('logBalance', '', 'card', 'Card balance') + '</div>', { noFocus: true });
   },
   showSpend(el) {
     const d = el.dataset.date, list = M.spendOn(d);
@@ -354,6 +372,7 @@ const Actions = {
   },
   exportData() { download('summit-backup-' + D.today() + '.json', JSON.stringify({ format: 'summit-backup', saved: new Date().toISOString(), kv: Store.all() })); }
 };
+Object.assign(Actions, GameActions);
 const Changes = {
   top3(el) { const k = 'top3:' + UI.date, a = (Store.get(k, ['', '', '']) || []).slice(); a[Number(el.dataset.i)] = el.value.trim(); Store.set(k, a, true); Sync.soon(); },
   saveReview(el) { const k = el.dataset.key, o = Object.assign({}, Store.get(k, {})); o[el.dataset.k] = el.type === 'range' ? Number(el.value) : el.value; Store.set(k, o, true); Sync.soon(); },
@@ -375,7 +394,7 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-ch
 document.addEventListener('focusout', () => { if (pendingRender) setTimeout(() => { if (!typing()) { pendingRender = false; render('nav'); } }, 50); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (Views[h] && h !== UI.tab) go(h); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (UI.date !== D.today() && UI._day !== D.today()) { UI.date = D.today(); } UI._day = D.today(); Sync.run(); render('nav'); } else if (Sync.cfg()) Sync.run(); });
-Store.on(why => { if (why === 'sync') { if (UI.tab === 'more' && Store.hasPlan()) render('nav'); return; } render(why); Sheet.refresh(); if (why === 'set') Sync.soon(); });
+Store.on(why => { if (why === 'sync') { if (UI.tab === 'more' && Store.hasPlan()) render('nav'); return; } render(why); Sheet.refresh(); xpCheck(why); if (why === 'set') Sync.soon(); });
 try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) { /* older browsers */ }
 
 setInterval(() => {
@@ -396,10 +415,10 @@ setInterval(() => {
 (function start() {
   applyTheme();
   const navBtn = t => `<button data-act="tab" data-tab="${t[0]}" aria-label="${t[1]}">${icon(t[0])}<span>${t[1]}</span></button>`;
-  document.getElementById('nav').innerHTML = navBtn(TABS[0]) + navBtn(TABS[1]) + `<button class="fab" data-act="quickAdd" aria-label="Add">${icon('plus')}</button>` + navBtn(TABS[2]) + navBtn(TABS[3]) + navBtn(TABS[4]);
+  document.getElementById('nav').innerHTML = '<i class="navglow" aria-hidden="true"></i>' + navBtn(TABS[0]) + navBtn(TABS[1]) + `<button class="fab" data-act="quickAdd" aria-label="Add">${icon('plus')}</button>` + navBtn(TABS[2]) + navBtn(TABS[3]) + navBtn(TABS[4]);
   const h = location.hash.slice(1); if (Views[h]) UI.tab = h;
   UI._day = D.today();
-  render('nav');
+  render('nav'); xpCheck('start'); FX.count(document.getElementById('view'));
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   /* on a development machine: a real plan if one is served at /private/, otherwise the demo plan in dev/ */
   if (!Store.hasPlan() && local) fetch('/private/plan.json').then(r => r.ok ? r : fetch('dev/sample-plan.json')).then(r => r.ok ? r.text() : null).then(t => { if (t) loadPlanText(t); }).catch(() => { /* no local plan file */ });
