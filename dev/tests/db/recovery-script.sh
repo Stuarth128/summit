@@ -36,6 +36,16 @@ for kind in legacy publishable; do
   q -c "delete from auth.users where email = 'drill-b@example.test'"
   st cleanup-check; expect "cleanup-check" $? 0
   [ "$(q -c "select (select count(*) from public.sync_records) || ':' || (select count(*) from public.sync_accounts) || ':' || (select count(*) from auth.sessions)")" = "0:0:0" ] && echo "ok - nothing is left: 0 records, 0 accounts, 0 sessions" || { echo "FAIL leftovers"; FAILS=$((FAILS+1)); }
+  # Gate B2's script, with a made-up address standing in for the owner's
+  q -c "insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000c1', 'drill-owner@example.test')"
+  otp() { env SUMMIT_LOCAL_MOCK=1 SUPABASE_URL="$URL" "$KV=$K" OWNER_EMAIL=drill-owner@example.test OTP_CODE="${2:-}" node "$ROOT/dev/hosted/otp-check.js" "$1" > "$TMPD/out" 2>&1; local c=$?; grep -E "^(FAIL|STAGE|STOPPED)" "$TMPD/out" | sed 's/^/    /'; return $c; }
+  otp request; expect "email code: request" $? 0
+  CODE="$(q -c "select code from auth.mock_otp where email = 'drill-owner@example.test'")"
+  otp verify 000000; expect "email code: a wrong code fails" $? 1
+  otp verify "$CODE"; expect "email code: verify, upload, restore, renew, sign out, refused" $? 0
+  grep -qE "drill-owner|$CODE|mock\." "$TMPD/out" && { echo "FAIL the email-code script printed an address, the code or a token"; FAILS=$((FAILS+1)); } || echo "ok - the email-code script printed no address, code or token"
+  otp verify "$CODE"; expect "email code: the same code does not work twice" $? 1
+  q -c "delete from auth.users where email = 'drill-owner@example.test'"
   grep -rlE "drill-a|drill-b|mock\.|\"x\"" "$EV" >/dev/null 2>&1 && { echo "FAIL the evidence folder holds an address or a token"; FAILS=$((FAILS+1)); } || echo "ok - the evidence folder holds no address, password or token"
   kill $MOCK; wait $MOCK 2>/dev/null
 done

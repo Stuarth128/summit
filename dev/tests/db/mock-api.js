@@ -14,7 +14,7 @@ function sql(script, vars) {
   const lines = r.stdout.trim().split('\n'); return lines[lines.length - 1];
 }
 const asRole = (role, claims, stmt, vars) => sql("begin;\nselect set_config('request.jwt.claims', :'claims', true) \\gset x_\nset local role " + role + ';\n' + stmt + '\ncommit;\n', Object.assign({ claims: JSON.stringify(claims || {}) }, vars));
-const mint = (uid, sid) => 'mock.' + Buffer.from(JSON.stringify({ sub: uid, role: 'authenticated', session_id: sid, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+const mint = (uid, sid) => 'mock.' + Buffer.from(JSON.stringify({ sub: uid, role: 'authenticated', session_id: sid, exp: Math.floor(Date.now() / 1000) + 3600, jti: crypto.randomUUID() })).toString('base64url');
 const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const RPC = { sync_push: "select public.sync_push(:'p'::jsonb -> 'records');", sync_pull: "select public.sync_pull((:'p'::jsonb ->> 'after')::bigint, (:'p'::jsonb ->> 'max_rows')::int);",
   sync_push_inner: "select public.sync_push_inner(:'p'::jsonb -> 'records');", sync_pull_inner: "select public.sync_pull_inner((:'p'::jsonb ->> 'after')::bigint, (:'p'::jsonb ->> 'max_rows')::int);",
@@ -31,6 +31,13 @@ http.createServer((req, res) => {
     const fail = e => { const c = e.sqlstate; if (c === '42883' || c === '42P01') return send(res, 404, { code: 'PGRST202', message: 'not found' }); return send(res, c === '42501' ? (role === 'anon' ? 401 : 403) : c === '28000' ? 403 : 400, { code: c, message: 'refused' }); };
     try {
       if (u.pathname === '/auth/v1/settings') return send(res, 200, { external: { email: true }, disable_signup: true });
+      /* email code: the code is kept in a table that only the local test reads; an unknown address gets the same answer */
+      if (u.pathname === '/auth/v1/otp') { sql("create table if not exists auth.mock_otp (email text primary key, code text); insert into auth.mock_otp select :'e', lpad((floor(random() * 1000000))::int::text, 6, '0') where exists (select 1 from auth.users where email = :'e') on conflict (email) do update set code = excluded.code", { e: body.email }); return send(res, 200, {}); }
+      if (u.pathname === '/auth/v1/verify') {
+        const uid = sql("delete from auth.mock_otp o using auth.users x where o.email = :'e' and o.code = :'c' and x.email = o.email returning x.id", { e: body.email, c: String(body.token) }); if (!uid || body.type !== 'email') return send(res, 403, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+        const sid = crypto.randomUUID(); sql("insert into auth.sessions (id, user_id) values (:'s', :'u')", { s: sid, u: uid });
+        return send(res, 200, { access_token: mint(uid, sid), refresh_token: 'r.' + sid, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: uid, email: body.email } });
+      }
       if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') {
         const uid = sql("select id from auth.users where email = :'e'", { e: body.email }); if (!uid) return send(res, 400, { error_code: 'invalid_credentials' });
         const sid = crypto.randomUUID(); sql("insert into auth.sessions (id, user_id) values (:'s', :'u')", { s: sid, u: uid });

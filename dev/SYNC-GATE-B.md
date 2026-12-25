@@ -1,8 +1,8 @@
 # Gate B: real email, backup and recovery
 
-Status: **not started on anything real.** What exists is a local recovery harness that runs on made-up records
-against a pretend service. Gate A (lock-down, isolation and revocation on the hosted development project, with
-made-up users) has passed; see `dev/SYNC-SESSIONS.md`.
+Status: **B1 has passed on the hosted development project with made-up records** (results below). B2 (one real
+email code to the owner) and B3 (a real iPhone) have not been started and each needs its own approval. B4 to B6
+are open. Gate A passed earlier; see `dev/SYNC-SESSIONS.md`.
 
 Until every part of Gate B is done and written down, the app keeps its existing GitHub sync, nothing here is
 part of the app, and no real record goes into any hosted project. Everything stays on free plans.
@@ -49,9 +49,9 @@ Each part needs its own approval before it starts. Report results as text; never
 
 ### B1. Recovery drill on the hosted development project (made-up records)
 
-Status: **approved; script written; NOT yet run on the hosted project.** It has passed only against a local
-stand-in (`bash dev/tests/db/recovery-script.sh`), with both kinds of public key. Do not record B1 as passed
-until the administrator's results are in this file.
+Status: **PASSED on the hosted development project**, one run, publishable key, 36 of 36 checks. The results as
+reported are in "B1 hosted results" below. The script also passes against a local stand-in with both kinds of
+key (`bash dev/tests/db/recovery-script.sh`), which is not hosted evidence.
 
 The script is `dev/hosted/recovery-check.js`. It uses the app's own sync, adapter and backup code and the app's
 own XP code. Node has no IndexedDB, so each "device" keeps its records in the in-memory database driver the
@@ -119,47 +119,143 @@ records only); keep or delete it.
 Pass for B1: all nine steps as expected on the hosted development project. A second run with the other kind of
 key is recommended, with new users and a new folder.
 
-### B2. One email code to the owner's own address (separate approval; the only real email)
+#### B1 hosted results
 
-The owner's address is personal data: it must not be typed into anything but the sign-in page and the
-dashboard, and must not appear in any report.
+Run by the administrator on the checkout pinned at commit `2bf54f62bd5d683a865bb36e8cdf4977550c0ea0`, on the free
+development project, with the publishable key only. The project had no users; two new, auto-confirmed, made-up
+`example.com` password users were created by hand; no mail was sent. Both frozen migration fingerprints were
+unchanged. Every stage exited 0.
 
-1. Administrator: add the owner's address as a user in Authentication, Users (sign-up stays off). Check that
-   the email template shows the six-digit code and not only a link.
-2. Owner, on a computer: open the development page, choose the hosted project, enter the project address and
-   the public key (kept for that tab only), request a code.
-3. Report: did the email arrive, how long it took, did it contain a six-digit code. Do not report the code.
-4. Sign in with the code. Add one made-up record, sync, reload (still signed in), sign out.
-5. Request a second code straight away and report the wording of the rate-limit message.
-6. Administrator: confirm in the dashboard that the session is gone after sign-out, then delete the made-up
-   record's rows by deleting and re-adding the user, or leave the account empty.
+`readback2.sql` before the run and after clean-up, both exactly:
+`{"rows":{"sync_records":0,"sync_accounts":0},"policies":0,"functions":["sync_canon","sync_compare","sync_pull","sync_pull_inner","sync_push","sync_push_inner","sync_session_uid"],"migration":"20261226000000","tables_rls":{"sync_records":true,"sync_accounts":true},"api_executable":["sync_pull:authenticated","sync_push:authenticated"],"api_table_grants":0,"definer_with_path":5}`
 
-Pass: sign-in by code works end to end; a signed-out session is refused; no secret was written down anywhere.
+| Stage | Result as reported |
+| --- | --- |
+| seed | 7 PASS. Clock difference 1 s. 1,604 records created, the newest 28 days old. Uploaded in 9 batches: accepted 1,604, adjusted 0, invalid 0, stale 0. Outbox 0. Readback in 4 pages: missing 0, extra 0, different 0. The same records sent again: same 1,604, accepted 0, new versions 0. |
+| reference | `{"base":1798128778000,"count":1604,"deletions":153,"sha256":"991cc1e061220f721cdc13603d77aeb9c814b4285b97a37f7f5eda2210e9885d","xp":27037}` |
+| clean-device | 7 PASS. Fresh device started at zero; 1,604 of 1,604 records; 153 of 153 deletions; difference 0, 0, 0; same fingerprint (`991cc1e061220f72`); XP 27,037 of 27,037; outbox 0, no uploads. |
+| export | 3 PASS. 1,604 records with the same fingerprint; the file on disk complete and unaltered (95 KB); the app's own store gives the same XP from it. |
+| (administrator) | User A deleted in the dashboard; only B remained. |
+| verify-gone | 2 PASS. A's sign-in refused; the file intact. |
+| restore | 7 PASS. B empty. An altered file refused with nothing written, and a faulty restore undone exactly (both local). 1,604 restored; the same restore again changed nothing. Uploaded in 9 batches: accepted 1,604, adjusted 0, invalid 0, stale 0. Outbox 0. |
+| verify-restore | 8 PASS. A new device received 4 pages and made no uploads; 1,604 records; difference 0, 0, 0; same fingerprint; 153 deletions; XP 27,037; outbox 0; A still gone. |
+| (administrator) | User B deleted; no users left; readback as above, rows 0 and 0. |
+| cleanup-check | 2 PASS. Neither A nor B can sign in. |
+
+Total: 36 of 36 hosted checks in one run. The disposable environment and the generated backup file were removed.
+No real data, no real email, no production change, no cost.
+
+What this establishes on the real development backend: a wholly fresh device recovers an account exactly from
+the service alone; and an independent file restores into a different, empty account exactly, with the original
+account gone. Limits: one run, with the publishable key only (both kinds of key passed Gate A separately; no
+second B1 run is claimed); the devices were Node processes with an in-memory store, not a browser or a phone;
+the users signed in by password, not by email code.
+
+### B2. One email code to the owner's own address
+
+Status: **not started. No real mail has been sent.** It needs its own approval. A script for it is written,
+`dev/hosted/otp-check.js`, and has passed only against the local stand-in with a made-up address.
+
+This is the first use of the app's adapter for sign-in by code against the real service (everything hosted so
+far signed test users in by password), and the first real email. The owner's address is personal data: it goes
+only into the dashboard and into one environment variable on the machine that runs the script. The script never
+prints or stores it, the code, or any token.
+
+**Administrator, before the run**
+
+1. `dev/hosted/readback2.sql`: rows 0 and 0, the rest as recorded.
+2. Authentication settings unchanged: email sign-in on, public sign-up off, anonymous sign-up off.
+3. Open the email template used for sign-in by code or link and confirm it shows the six-digit code
+   (`{{ .Token }}`). If it shows only a link, add the code to the template and say so in the report.
+4. Add the owner's address as a user in Authentication, Users, confirmed. Because the built-in mailer is
+   limited and may only deliver to the project's own team, use the address the owner's Supabase account itself
+   uses. Do not invite anyone to the dashboard.
+5. Note the built-in mailer's limit shown in the dashboard (about two emails an hour): there is one attempt,
+   with one spare.
+
+**The run** (on the cloud computer or any machine with the pinned checkout; the owner reads the code from
+their own mailbox and supplies it)
+
+    export SUPABASE_URL=https://<project>.supabase.co
+    export SUPABASE_PUBLISHABLE_KEY=<sb_publishable_...>      # or SUPABASE_ANON_KEY
+    export OWNER_EMAIL=<the owner's address>                  # not printed, not stored
+    node dev/hosted/otp-check.js request                      # expect: 1 PASS, STAGE request: PASS. Sends ONE email.
+
+6. Owner: note how long the email took, and whether it shows a six-digit code, a link, or both. Do not click
+   a link. Do not write the code anywhere but the next command's environment.
+
+        OTP_CODE=<the six digits> node dev/hosted/otp-check.js verify
+
+   Expect 6 PASS and `STAGE verify: PASS`: signed in with the code; one made-up record uploaded; an empty second
+   device restores it; the session renews and the renewed token works; signed out; the signed-out session is
+   refused at once (`denied-session`, code 28000).
+7. Afterwards: `unset OWNER_EMAIL OTP_CODE` and close the shell.
+
+**Administrator, after the run**
+
+8. Confirm in the dashboard that the user has no session left.
+9. Delete that user (its one made-up record goes with it) and run `readback2.sql`: rows 0 and 0. Re-adding the
+   owner as a user later is a separate step.
+
+**Report back, as text:** the two stage outputs; the arrival time; what the email contained (code, link or
+both), without the code; any error's code word. Never the address, the code, or a token.
+
+**If it fails:** `invalid_code` means the code was wrong, expired or already used; do not request another
+within the mailer's limit without checking. `rate_limited` means wait. `bad_request` or an unexpected status
+means the adapter's request shape may be wrong for the real service: stop and report, that is what this step is
+for. Nothing needs undoing: a failed sign-in writes nothing.
+
+Pass for B2: both stages as expected, on the hosted development project, with the owner's own address. That
+still leaves the on-screen sign-in in a browser and on a phone, which is B3.
 
 ### B3. iPhone, installed app (made-up account)
 
-Not started, and nothing below has been built or deployed.
+Not started. Nothing below has been built or deployed, and nothing will be without separate permission.
 
 **The obstacle:** `dev/account.js` deliberately refuses to run anywhere but `localhost`, and an iPhone can only
-install a web app from an HTTPS address. So the phone test needs its own isolated HTTPS preview. It must not be
-the production address and must not share storage with the real app.
+install a web app from an HTTPS address. So the phone test needs its own HTTPS preview that cannot share storage
+with the real planner.
 
-**Design, to build when B3 is approved:**
+**Correction to the earlier version of this section.** It proposed a second repository under the same personal
+account with its own Pages site, and said that was a different address. That was wrong. Every project site of
+one GitHub user is served from the same host, `<user>.github.io`, and differs only in its path. A browser
+separates storage by **origin**, which is the scheme, the host and the port, not the path. A second repository
+under the same account would therefore share `localStorage`, IndexedDB and service-worker reach with the
+installed planner. It gives no isolation and must not be used.
 
-- **A separate throwaway site on its own address**, not a path under the production site. A web app's storage
-  and its service worker belong to the address it is served from, so a different address cannot read or disturb
-  the installed planner. The simplest free route is a second, disposable repository under the personal account
-  with its own Pages site, holding only the development page and the sync files, built from a pinned commit of
-  this branch. It is deleted after the test.
-- **The localhost check becomes an explicit allow-list** in the preview copy only: exactly that preview address
-  and nothing else. The copy in this repository keeps refusing everything but localhost.
-- **Same protections as the development page:** the Content-Security-Policy, no inline script, `noindex`, the
-  "development" label on screen, its own manifest name and icon so it cannot be mistaken for the planner, and
-  no service worker beyond what is needed to install.
-- **No key in the preview's files.** The project address and the public key are typed on the phone and kept for
-  that tab, as now. Only the hosted development project and a made-up test user are used.
-- **Not acceptable:** serving it from the production site or its repository's Pages; a third-party tunnel to a
-  computer; anything that needs a paid plan.
+**What is required:** an origin that differs from the planner's in host (the scheme stays `https`, the port
+stays 443), at no cost and with no trial, that can be published from this cloud session without a Mac.
+
+**Proposed route, to be confirmed when B3 is approved:** a free GitHub **organization** created by the owner
+for this purpose only, with one public repository and its Pages site. An organization's pages are served from
+`<organization>.github.io`, a different host from `<user>.github.io`, so a different origin. Organizations and
+Pages for public repositories are free. To be checked at that time rather than assumed: that the plan is still
+free with no trial, and that `github.io` is still on the public suffix list (which makes the two hosts different
+sites as well as different origins).
+
+**Proof of isolation, before any sign-in on the phone:**
+
+1. The preview page shows its own `location.origin` on screen. It must read `https://<organization>.github.io`,
+   and must differ from the planner's origin in host.
+2. On the phone, with the planner installed and in use, the preview page lists the names of the `localStorage`
+   keys and IndexedDB databases it can see. It must see none of the planner's (`summit.kv.v1`, `summit.sync`,
+   `summit-photos`).
+3. The preview registers no service worker that could reach another path, and its manifest has its own name,
+   icon and scope.
+4. After the test the organization's repository and Pages site are deleted, and the page is checked to be gone.
+
+**The preview itself, when built:**
+
+- only the development page and the sync files, from a pinned commit of this branch;
+- the localhost check replaced, in the preview copy only, by an allow-list holding exactly that one origin; the
+  copy in this repository keeps refusing everything but localhost;
+- the same Content-Security-Policy, no inline script, `noindex`, and "development" on screen;
+- no project address and no key in its files: both are typed on the phone and kept for that tab;
+- only the hosted development project and a made-up test user, unless B2 has passed and the owner chooses to
+  sign in as themselves.
+
+**Not acceptable:** any path under the planner's own host, including another repository of the same account; a
+tunnel to someone's computer; anything with a trial, a card or a charge; anything that needs a Mac to stay on.
 
 Check on the phone, installed to the Home Screen:
 

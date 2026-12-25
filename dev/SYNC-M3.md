@@ -65,6 +65,8 @@ hosted project has only ever talked to a pretend HTTP layer. The installed app (
 
 ## Hosted verification checklist (development project only)
 
+**Gate B1 (recovery, made-up records) has also passed on the hosted development project**: `dev/SYNC-GATE-B.md`.
+
 **Gate A has passed on the hosted development project** (lock-down, isolation, direct access and revocation, with
 made-up users and both kinds of key): `dev/SYNC-SESSIONS.md`, section 5. Sign-in by email code is still
 simulated only. What comes next is `dev/SYNC-GATE-B.md`.
