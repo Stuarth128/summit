@@ -24,11 +24,14 @@ goes there, never here. Before every commit, search the changed files for anythi
   installed copies keep the old ones.
 - `widget.js`: a script the user copies from the app into Scriptable (iPhone widgets). The app fills in the
   `__PLACEHOLDER__` values when copying.
-- `js/sync-core.js`, `js/sync-idb.js`: the account sync foundation (merge rule, bounds, per-account transactional
-  store and outbox, push/pull engine, IndexedDB driver). Not loaded by `index.html` or cached by `sw.js`, and they
-  must stay that way until sign-in exists. Read `dev/SYNC.md`. The hosted project is not connected: `dev/SYNC-ACCESS.md`.
-- `supabase/migrations/`: the database side of account sync (tables, lock-down, push and pull functions). Not
-  applied anywhere yet. Read `dev/SYNC-M2.md` before touching it; `bash dev/tests/db/run.sh` tests it locally.
+- `js/sync-core.js`, `js/sync-idb.js`, `js/sync-account.js`, `js/sync-supabase.js`: account sync, not part of the
+  app yet (merge rule, bounds, per-account transactional store and outbox, engine, IndexedDB driver, sign-in
+  session, provider adapter). Not loaded by `index.html` or cached by `sw.js`; keep it that way until integration
+  is approved. Read `dev/SYNC.md`, then `dev/SYNC-M3.md`. Sign-in is simulated only. No project address or key
+  belongs in this repository.
+- `supabase/migrations/`: the database side (tables, lock-down, push and pull functions). The first file is
+  applied to the development project and is frozen: never edit it, add a new file. Read `dev/SYNC-M2.md`;
+  `bash dev/tests/db/run.sh` tests it locally. This session cannot reach the hosted project (`dev/SYNC-ACCESS.md`).
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
   `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.
 
@@ -58,6 +61,8 @@ width (375 by 812) in both light and dark, and watch the console.
 
     node --test dev/tests/sync.test.js     # the sync engine, no dependencies
     node dev/tests/ui-sync-idb.js          # the same store on real IndexedDB, two pages at once
+    node --test dev/tests/account.test.js  # sign-in, sessions, per-account caches (simulated)
+    node dev/tests/ui-account.js           # the development sign-in page (simulated)
     node dev/tests/ui-regression.js        # the app on the demo plan; needs Playwright and the server above
     node dev/tests/ui-tabs.js              # tab switching
 

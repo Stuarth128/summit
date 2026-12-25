@@ -1,7 +1,8 @@
 # Connecting the development project: what is possible from the cloud session
 
 Status: **no connection exists and none was attempted.** No sign-in was started, no consent screen was
-generated, no token or key was created, stored or seen. Nothing has been applied to `summit-dev`.
+generated, no token or key was created, stored or seen. The owner chose the paste route below; its result is
+recorded in `dev/SYNC-M2.md`.
 
 ## What was checked
 

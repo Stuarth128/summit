@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- scripts only from this site, no inline script, requests only to this site or a project address -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Summit account (development)</title>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 20px; background: #0b0b0c; color: #f2f2f2; }
+  main { max-width: 520px; margin: 0 auto; display: grid; gap: 14px; }
+  h1 { font-size: 22px; margin: 0; } p { margin: 0; color: #a0a0ab; } .card { border: 1px solid #2c2c33; border-radius: 16px; padding: 16px; background: #131316; display: grid; gap: 10px; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #fbb315; color: #0b0b0c; font: 800 12px system-ui; letter-spacing: .04em; }
+  label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+  input { font: inherit; color: inherit; min-height: 46px; padding: 10px 12px; border-radius: 12px; border: 1px solid #3a3a44; background: #1d1d22; }
+  input.code { font: 800 26px ui-monospace, monospace; letter-spacing: .3em; text-align: center; }
+  button { font: 700 15px system-ui; min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid #3a3a44; background: #1d1d22; color: inherit; cursor: pointer; }
+  button.primary { background: #c8ff2e; color: #0b0b0c; border-color: transparent; } button.danger { color: #ff8b84; } button:disabled { opacity: .4; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; } .msg { min-height: 22px; font-weight: 700; } .msg.bad { color: #ff8b84; } .msg.good { color: #53c556; }
+  ul { list-style: none; margin: 0; padding: 0; font: 13px ui-monospace, monospace; display: grid; gap: 4px; max-height: 260px; overflow: auto; } li { word-break: break-word; }
+  :focus-visible { outline: 2px solid #9cc4ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main id="app"><p>This page needs JavaScript.</p></main>
+<script src="../js/sync-core.js"></script>
+<script src="../js/sync-idb.js"></script>
+<script src="../js/sync-account.js"></script>
+<script src="../js/sync-supabase.js"></script>
+<script src="sync-fake.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

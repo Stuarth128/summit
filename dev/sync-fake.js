@@ -10,7 +10,7 @@
 
   function FakeServer(opts) {
     const now = (opts && opts.now) || Date.now;
-    const accounts = {}, tokens = {}; let n = 0;
+    const init = (opts && opts.state) || {}, accounts = init.accounts || {}, tokens = init.tokens || {}; let n = init.n || 0;
     function createAccount(label) { const id = 'acct-' + (++n) + '-' + label; accounts[id] = { rev: 0, recs: {} }; return id; }
     /* a fresh "sign-in" for an existing account, as a reinstalled app would do */
     function signIn(id) { if (!accounts[id]) throw new Error('no such account'); const t = 'fake-token-' + (++n); tokens[t] = id; return t; }
@@ -46,7 +46,7 @@
     }
     /* for tests only: look inside */
     const inspect = id => ({ rev: accounts[id].rev, count: Object.keys(accounts[id].recs).length, digest: Core.canon(Object.keys(accounts[id].recs).sort().map(k => { const r = accounts[id].recs[k]; return [k, r.t, r.d, r.v]; })) });
-    return { createAccount, signIn, signOut, push, pull, inspect };
+    return { createAccount, signIn, signOut, push, pull, inspect, dump: () => JSON.parse(JSON.stringify({ accounts, tokens, n })) };
   }
 
   /* The line between a device and the server, with switches for the ways it can go wrong. */
@@ -105,5 +105,59 @@
     return db;
   }
 
-  return { FakeServer, FakeTransport, MemoryDb };
+  /* A pretend sign-in service with the same shape as a real provider adapter (see js/sync-account.js).
+     Six-digit codes that expire, limited tries, one code request a minute, access tokens that run out, renewal
+     tokens that work once (using one twice ends the whole session, as real services do).
+     There is no email: inbox(email) is the pretend mailbox. Its tokens are labels, not credentials. */
+  function FakeAuth(opts) {
+    const o = opts || {}, now = o.now || Date.now, init = o.state || {};
+    const server = o.server || FakeServer({ now, state: init.server });
+    const users = init.users || {}, codes = init.codes || {}, access = init.access || {}, renew = init.renew || {}; let n = init.n || 0;
+    const cfg = Object.assign({ codeTtl: 600000, accessTtl: 3600000, minInterval: 60000, maxTries: 5, allowSignup: false }, o.settings);
+    const fail = (code, message) => { const e = new Error(message); e.code = code; return e; };
+    const tag = () => (++n) + '.' + Math.floor((o.random || Math.random)() * 1e9).toString(36);
+    const api = { online: true, server, settings: cfg };
+    const gate = () => { if (!api.online) throw fail('offline', 'No connection.'); };
+    /* an ordinary test user, as an administrator would create one */
+    api.createUser = email => { const e = String(email).trim().toLowerCase(); if (!users[e]) users[e] = { id: server.createAccount('u'), email: e }; return users[e].id; };
+    api.requestCode = async email => {
+      gate(); const e = String(email).trim().toLowerCase(), last = codes[e];
+      if (last && now() - last.sentAt < cfg.minInterval) throw fail('rate_limited', 'Too many tries. Wait a little and try again.');
+      if (!users[e]) { if (!cfg.allowSignup) { codes[e] = { sentAt: now() }; return true; } api.createUser(e); }   /* an unknown address gets the same answer and no code */
+      codes[e] = { code: String(Math.floor((o.random || Math.random)() * 1e6)).padStart(6, '0'), exp: now() + cfg.codeTtl, tries: 0, sentAt: now() };
+      return true;
+    };
+    api.inbox = email => { const c = codes[String(email).trim().toLowerCase()]; return c && c.code ? c.code : null; };
+    function issue(user, family) {
+      const a = 'fa.' + tag(), r = 'fr.' + tag(), fam = family || 'fam.' + tag();
+      access[a] = { user: user.email, exp: now() + cfg.accessTtl, fam, st: server.signIn(user.id) }; renew[r] = { user: user.email, fam, used: false };
+      return { user: { id: user.id, email: user.email }, access: a, refresh: r, expiresAt: access[a].exp };
+    }
+    function endFamily(fam) { for (const k in access) if (access[k].fam === fam) { server.signOut(access[k].st); delete access[k]; } for (const k in renew) if (renew[k].fam === fam) delete renew[k]; }
+    api.verifyCode = async (email, code) => {
+      gate(); const e = String(email).trim().toLowerCase(), c = codes[e];
+      if (!c || !c.code || now() > c.exp) throw fail('invalid_code', 'That code is wrong or has expired.');
+      if (String(code) !== c.code) { if (++c.tries >= cfg.maxTries) delete c.code; throw fail('invalid_code', 'That code is wrong or has expired.'); }
+      codes[e] = { sentAt: c.sentAt }; return issue(users[e]);
+    };
+    api.refresh = async token => {
+      gate(); const r = renew[token];
+      if (!r) throw fail('invalid_grant', 'The session has ended.');
+      if (r.used) { endFamily(r.fam); throw fail('invalid_grant', 'The session has ended.'); }
+      r.used = true; return issue(users[r.user], r.fam);
+    };
+    function who(token) { const a = access[token]; if (!a || now() >= a.exp) throw fail('unauthorized', 'Not signed in.'); return a; }
+    api.signOut = async token => { gate(); const a = access[token]; if (a) endFamily(a.fam); return true; };
+    api.push = async (token, records) => { gate(); return JSON.parse(JSON.stringify(server.push(who(token).st, JSON.parse(JSON.stringify(records))))); };
+    api.pull = async (token, after, limit) => { gate(); return JSON.parse(JSON.stringify(server.pull(who(token).st, after, limit))); };
+    /* test and harness helpers */
+    api.revokeAll = email => { for (const k in renew) if (renew[k].user === email) endFamily(renew[k].fam); for (const k in access) if (access[k] && access[k].user === email) endFamily(access[k].fam); };
+    api.accountOf = email => users[String(email).trim().toLowerCase()] && users[String(email).trim().toLowerCase()].id;
+    api.dump = () => JSON.parse(JSON.stringify({ users, codes, access, renew, n, server: server.dump() }));
+    return api;
+  }
+  /* storage like the browser's, in memory */
+  function MemoryStorage() { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; }, keys: () => Object.keys(m), raw: m }; }
+
+  return { FakeServer, FakeTransport, MemoryDb, FakeAuth, MemoryStorage };
 });

@@ -1,7 +1,25 @@
 # Account sync: database (M2 preparation)
 
-Status: **written and tested on a local PostgreSQL only.** Nothing has been applied to any hosted project, no
-account was created, no real data was used, and sign-in does not exist yet. The app (v12) is unchanged.
+Status: **tested on a local PostgreSQL; applied to the hosted development project, where only its catalog was
+read back.** No real data was used, and no real sign-in has happened. The app (v12) is unchanged.
+
+## Hosted record (catalog and DDL only)
+
+The administrator checked the migration's fingerprint (`0141886b8c1b093834d24687b46bc3c2e8a1ef166f7712ec47bf41b910e8e057`,
+9,976 characters), pasted exactly that file into the SQL editor of the empty development project on the free
+plan, and ran it once: success, no rows returned. `dev/hosted/readback.sql` then returned:
+
+    {"rows":{"sync_records":0,"sync_accounts":0},"policies":0,"migration":"20261225000000",
+     "tables_rls":{"sync_records":true,"sync_accounts":true},
+     "api_executable":["sync_pull:authenticated","sync_push:authenticated"],
+     "api_table_grants":0,"definer_with_path":2}
+
+This matches the expected value. It verifies that the objects exist as written: row security on, no policies, no
+table privileges for the API roles, the two functions executable only when signed in. **It is not a test of
+sign-in, of the public API refusing anything, or of two users being kept apart.** None of those has been done on
+the hosted project. The remaining steps are the checklist in `dev/SYNC-M3.md`.
+
+The migration file is now frozen. Any change to the database is a new, later migration file.
 
 ## What is here
 
@@ -66,7 +84,7 @@ check the file's fingerprint, paste the migration once into the SQL editor of `s
 
 To undo: `drop function public.sync_push(jsonb), public.sync_pull(bigint, int), public.sync_compare(bigint, text, jsonb, bigint, text, jsonb), public.sync_canon(jsonb); drop table public.sync_records, public.sync_accounts;`
 
-## Hosted checks still to do (none done)
+## Hosted checks still to do (only the catalog readback is done)
 
 1. The migration applies cleanly in the SQL editor and `dev/hosted/readback.sql` returns the expected value.
 2. Through the public API with the **anon key only**: `dev/hosted/anon-check.js` reports every attempt refused.

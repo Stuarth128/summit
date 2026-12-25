@@ -1,6 +1,6 @@
 # Account sync: foundation (M1)
 
-The database side (M2 preparation) is in `dev/SYNC-M2.md`.
+The database side is in `dev/SYNC-M2.md`. Sign-in, sessions and restore (simulated) are in `dev/SYNC-M3.md`.
 
 Status: **foundation only.** There is no sign-in, no hosted service and no real account anywhere in this work.
 The installed app does not load any of it; its `Store` and its GitHub sync are exactly as in v12.
