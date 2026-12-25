@@ -83,7 +83,8 @@ declare
   next_rev bigint;
   lim      bigint;
   results  jsonb := '[]'::jsonb;
-  max_skew constant bigint := 300000;         -- five minutes, as MAX_SKEW in the app
+  max_skew  constant bigint := 300000;        -- five minutes, as MAX_SKEW in the app
+  max_value constant int := 65536;            -- bytes of a value's canonical text, as MAX_VALUE in the app
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if records is null or jsonb_typeof(records) <> 'array' then raise exception 'records must be an array' using errcode = '22023'; end if;
@@ -101,7 +102,8 @@ begin
        or jsonb_typeof(r -> 'k') is distinct from 'string' or char_length(r ->> 'k') not between 1 and 200
        or jsonb_typeof(r -> 't') is distinct from 'number'
        or (r ->> 't') !~ '^[0-9]{1,15}$'
-       or (r ? 'd' and (jsonb_typeof(r -> 'd') <> 'string' or (r ->> 'd') !~ '^[A-Za-z0-9._-]{0,64}$')) then
+       or (r ? 'd' and (jsonb_typeof(r -> 'd') <> 'string' or (r ->> 'd') !~ '^[A-Za-z0-9._-]{0,64}$'))
+       or octet_length(public.sync_canon(coalesce(r -> 'v', 'null'::jsonb))) > max_value then
       results := results || jsonb_build_object('k', r -> 'k', 'status', 'invalid');
       continue;
     end if;

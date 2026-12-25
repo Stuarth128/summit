@@ -24,8 +24,9 @@ goes there, never here. Before every commit, search the changed files for anythi
   installed copies keep the old ones.
 - `widget.js`: a script the user copies from the app into Scriptable (iPhone widgets). The app fills in the
   `__PLACEHOLDER__` values when copying.
-- `js/sync-core.js`: the account sync foundation (merge rule, per-account outbox, push/pull engine). It is not
-  loaded by `index.html` or cached by `sw.js`, and must stay that way until sign-in exists. Read `dev/SYNC.md`.
+- `js/sync-core.js`, `js/sync-idb.js`: the account sync foundation (merge rule, bounds, per-account transactional
+  store and outbox, push/pull engine, IndexedDB driver). Not loaded by `index.html` or cached by `sw.js`, and they
+  must stay that way until sign-in exists. Read `dev/SYNC.md`. The hosted project is not connected: `dev/SYNC-ACCESS.md`.
 - `supabase/migrations/`: the database side of account sync (tables, lock-down, push and pull functions). Not
   applied anywhere yet. Read `dev/SYNC-M2.md` before touching it; `bash dev/tests/db/run.sh` tests it locally.
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
@@ -56,6 +57,7 @@ On localhost the app loads `dev/sample-plan.json` by itself when no plan is stor
 width (375 by 812) in both light and dark, and watch the console.
 
     node --test dev/tests/sync.test.js     # the sync engine, no dependencies
+    node dev/tests/ui-sync-idb.js          # the same store on real IndexedDB, two pages at once
     node dev/tests/ui-regression.js        # the app on the demo plan; needs Playwright and the server above
     node dev/tests/ui-tabs.js              # tab switching
 

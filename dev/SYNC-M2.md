@@ -9,7 +9,7 @@ account was created, no real data was used, and sign-in does not exist yet. The 
 | --- | --- |
 | `supabase/migrations/20261225000000_summit_sync.sql` | The whole database side: two tables, the lock-down, the merge rule, `sync_push`, `sync_pull`, and who may call them. One transaction. |
 | `dev/tests/db/shim.sql` | Local tests only. Stands in for what Supabase provides (the API roles, `auth.users`, `auth.uid()`) and seeds two made-up users. **Never run it on a hosted project.** |
-| `dev/tests/db/access.test.sql` | 67 checks: lock-down shape, anonymous and signed-in direct access, forged user ids, retries, deletions, equal times, clock skew, bad input, paging, cascade on user removal. |
+| `dev/tests/db/access.test.sql` | 68 checks: lock-down shape, anonymous and signed-in direct access, forged user ids, retries, deletions, equal times, clock skew, bad input, paging, cascade on user removal. |
 | `dev/tests/db/concurrency.sh` | Commit-order tests: a slow writer and a fast one, then eight writers with a reader following its cursor. |
 | `dev/tests/db/contract.test.js` | The M1 engine talking to the real SQL functions, to show the database keeps the same contract as the pretend server. |
 | `dev/tests/db/run.sh` | Runs all of the above on a local database it creates and drops. Refuses a non-local host. |
@@ -56,36 +56,20 @@ automatic row-level security **on**. The migration is safe either way.
   exponent (1e21 and beyond, or smaller than 1e-6), and ordering can differ for characters outside the Basic
   Multilingual Plane. This only matters when two records share the same time **and** device id.
 - A direct database connection as the project owner is not restricted by any of this. Only the public API is.
-- No rate limit, no size limit on a value, no clean-up of old deletions yet.
+- No rate limit and no clean-up of old deletions yet. A value is limited to 65,536 bytes of canonical text.
 
-## Applying it to the hosted dev project (the owner does this, later)
+## Applying it to the hosted dev project (the owner does this)
 
-Do this only on `summit-dev`, never on a project with real data.
+This cloud session cannot connect to the project; `dev/SYNC-ACCESS.md` explains why and gives the exact steps:
+check the file's fingerprint, paste the migration once into the SQL editor of `summit-dev`, then run
+`dev/hosted/readback.sql` (read-only) and send back the one JSON value it returns.
 
-1. In the dashboard open the SQL editor and start a new query.
-2. Paste the whole of `supabase/migrations/20261225000000_summit_sync.sql` and run it once. It is one
-   transaction: it either applies completely or not at all. Do **not** paste `shim.sql`.
-3. Run these read-only checks and compare with the expected result:
-
-       select relname, relrowsecurity from pg_class where relname in ('sync_records', 'sync_accounts');
-       -- both true
-       select count(*) from pg_policies where tablename like 'sync_%';
-       -- 0
-       select grantee, privilege_type from information_schema.role_table_grants
-        where table_schema = 'public' and table_name like 'sync_%' and grantee in ('anon', 'authenticated');
-       -- no rows
-       select p.proname, r.rolname from pg_proc p cross join pg_roles r
-        where p.pronamespace = 'public'::regnamespace and p.proname like 'sync_%'
-          and r.rolname in ('anon', 'authenticated') and has_function_privilege(r.oid, p.oid, 'execute');
-       -- exactly: sync_pull authenticated, sync_push authenticated
-
-4. To undo: `drop function public.sync_push(jsonb), public.sync_pull(bigint, int), public.sync_compare(bigint, text, jsonb, bigint, text, jsonb), public.sync_canon(jsonb); drop table public.sync_records, public.sync_accounts;`
+To undo: `drop function public.sync_push(jsonb), public.sync_pull(bigint, int), public.sync_compare(bigint, text, jsonb, bigint, text, jsonb), public.sync_canon(jsonb); drop table public.sync_records, public.sync_accounts;`
 
 ## Hosted checks still to do (none done)
 
-1. The migration applies cleanly in the SQL editor and the four checks above match.
-2. Through the public API with the **anon key only**: `GET /rest/v1/sync_records` is refused or empty, and
-   calling `rpc/sync_push` without a signed-in user is refused.
+1. The migration applies cleanly in the SQL editor and `dev/hosted/readback.sql` returns the expected value.
+2. Through the public API with the **anon key only**: `dev/hosted/anon-check.js` reports every attempt refused.
 3. One sign-in with the owner's own address by six-digit email code (the single OTP smoke test). No second
    dashboard user is invited.
 4. With that signed-in session: push two made-up records, pull them back, push them again and see `same`.
@@ -108,19 +92,11 @@ The free plan may pause an idle project and has no automatic backups. So before 
 - A paused project is restored from the dashboard; devices keep working offline in the meantime and upload
   when it is back. This must be tried once on the dev project before relying on it.
 
-## M3 integration gate (found now, fixed in M3)
+## M3 integration gate
 
-Two copies of the app open on the same account in one browser (two tabs, or the installed app and Safari)
-share one storage area. Each `LocalStore` keeps its own copy in memory and writes the whole state back, so the
-second writer silently removes the first one's change **and its outbox entry**: that change is then never
-uploaded. `dev/tests/sync.test.js` reproduces it as a test marked "to do" ("M3 gate").
-
-Before the engine is wired into the real app, one of these must be in place and that test must pass:
-
-- every change is a read-modify-write of records, outbox and cursor inside one IndexedDB transaction, or
-- one tab is the only writer (a lock) and the others send their changes to it.
-
-The M2 schema does not depend on this.
+Found here, closed in the foundation: two open copies of the app on one account used to overwrite each other's
+changes and outbox entries. `AccountStore` now does every change as one transaction and keeps nothing in memory.
+See `dev/SYNC.md`. What remains for M3 is wiring the app to it.
 
 ## Still deferred
 

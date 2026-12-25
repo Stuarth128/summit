@@ -20,53 +20,57 @@
 </head>
 <body>
 <h1>Sync harness</h1>
-<p>Development only. Two made-up accounts, two pretend devices each, and a pretend server that lives in this page's memory. Nothing here signs in anywhere, talks to a network, or reads the planner's own data. Each device saves under <code>summit.dev.sync.*</code>, never under the app's keys.</p>
+<p>Development only. Two made-up accounts, two pretend devices each, and a pretend server that lives in this page's memory. Nothing here signs in anywhere, talks to a network, or reads the planner's own data. Each pretend device saves in its own IndexedDB database named <code>summit-dev-sync-*</code>, never in the app's storage.</p>
 <div id="app"></div>
 <pre id="log" aria-live="polite"></pre>
 <script src="../js/sync-core.js"></script>
+<script src="../js/sync-idb.js"></script>
 <script src="sync-fake.js"></script>
 <script>
 'use strict';
-(function () {
+(async function () {
   const app = document.getElementById('app'), logEl = document.getElementById('log');
   /* opt-in and local only: it refuses to run anywhere but a development machine */
   if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { app.innerHTML = '<div id="refuse">This page only runs on a development machine (localhost).</div>'; return; }
-  const PREFIX = 'summit.dev.sync.';
+  window.harnessReady = false;
+  const DB = 'summit-dev-sync-';      /* one browser stands in for four devices, so each gets its own database */
   const server = SyncFake.FakeServer(), accounts = { Ana: server.createAccount('ana'), Ben: server.createAccount('ben') };
   const devices = [];
   const log = m => { logEl.textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + logEl.textContent.slice(0, 4000); };
   function make(person, n) {
     const d = { person, id: 'dev-' + person.toLowerCase() + '-' + n, transport: SyncFake.FakeTransport(server) };
-    d.open = () => { d.token = server.signIn(accounts[person]); d.store = SyncCore.LocalStore({ account: accounts[person], device: d.id, storage: localStorage, prefix: PREFIX + d.id + '.' });   /* one browser stands in for four devices, so each gets its own key */ d.engine = SyncCore.Engine({ store: d.store, transport: d.transport, token: d.token }); };
+    d.open = () => { d.token = server.signIn(accounts[person]); d.db = SyncIdb.IdbDb(DB + d.id); d.store = SyncCore.AccountStore({ account: accounts[person], device: d.id, db: d.db }); d.engine = SyncCore.Engine({ store: d.store, transport: d.transport, token: d.token, lock: SyncIdb.webLock(DB + d.id) }); };
     d.open(); devices.push(d);
   }
-  /* the pretend server starts empty on every load, so start the pretend devices empty too */
-  Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k));
   ['Ana', 'Ben'].forEach(p => { make(p, 1); make(p, 2); });
+  /* the pretend server starts empty on every load, so the pretend devices start empty too */
+  for (const d of devices) { await d.store.wipe(); d.open(); }
   const today = new Date().toISOString().slice(0, 10);
   const acts = {
-    check: d => d.store.set('h:' + today + ':h-demo', d.store.get('h:' + today + ':h-demo') ? null : 1),
-    hours: d => d.store.set('h:' + today + ':h-study', (Number(d.store.get('h:' + today + ':h-study')) || 0) + 0.5),
+    check: async d => d.store.set('h:' + today + ':h-demo', (await d.store.get('h:' + today + ':h-demo')) ? null : 1),
+    hours: async d => d.store.set('h:' + today + ':h-study', (Number(await d.store.get('h:' + today + ':h-study')) || 0) + 0.5),
     note: d => d.store.set('j:' + today, { text: 'Made-up line from ' + d.id + ' at ' + new Date().toLocaleTimeString() }),
     remove: d => d.store.del('j:' + today),
-    offline: d => { d.transport.online = !d.transport.online; },
-    lose: d => { d.transport.loseAnswers = 1; },
-    reinstall: d => { d.store.wipe(); d.open(); },
+    offline: async d => { d.transport.online = !d.transport.online; },
+    lose: async d => { d.transport.loseAnswers = 1; },
+    reinstall: async d => { await d.store.wipe(); d.open(); },
     sync: d => d.engine.sync().then(r => log(d.id + ' synced: sent ' + r.sent + ', received ' + r.changed), e => log(d.id + ' sync failed: ' + e.message))
   };
-  function draw() {
-    const same = p => { const a = devices.filter(d => d.person === p); return a[0].store.digest() === a[1].store.digest(); };
+  async function draw() {
+    const info = []; for (const d of devices) info.push({ st: await d.store.status(), dig: await d.store.digest(), snap: await d.store.snapshot() });
+    const same = i => info[i].dig === info[i % 2 ? i - 1 : i + 1].dig;
     app.innerHTML = '<div class="grid">' + devices.map((d, i) => {
-      const view = {}; const snap = d.store.snapshot(); Object.keys(snap).sort().forEach(k => { view[k] = snap[k][1]; });
+      const view = {}; Object.keys(info[i].snap).sort().forEach(k => { view[k] = info[i].snap[k][1]; });
       const b = (a, label, on) => '<button data-i="' + i + '" data-a="' + a + '"' + (on ? ' class="on"' : '') + '>' + label + '</button>';
-      return '<section class="dev"><h2>' + d.person + ' · ' + d.id + '</h2><small>' + d.store.size() + ' records · ' + d.store.outboxSize() + ' waiting to upload · cursor ' + d.store.cursor() + ' · ' + (same(d.person) ? 'matches the other device' : 'differs from the other device') + '</small><div>' +
+      return '<section class="dev"><h2>' + d.person + ' · ' + d.id + '</h2><small>' + info[i].st.records + ' records · ' + info[i].st.pending + ' waiting to upload · cursor ' + info[i].st.cursor + ' · ' + (same(i) ? 'matches the other device' : 'differs from the other device') + '</small><div>' +
         b('check', 'Check-in') + b('hours', '+0.5 h') + b('note', 'Journal line') + b('remove', 'Delete line') + '</div><div>' +
         b('offline', d.transport.online ? 'Go offline' : 'Offline', !d.transport.online) + b('lose', 'Lose next answer') + b('reinstall', 'Delete and reinstall') + b('sync', 'Sync') + '</div><pre>' +
         JSON.stringify(view, null, 1).replace(/</g, '&lt;') + '</pre></section>';
     }).join('') + '</div>';
   }
-  app.addEventListener('click', e => { const el = e.target.closest('button[data-a]'); if (!el) return; const d = devices[Number(el.dataset.i)]; try { const r = acts[el.dataset.a](d); if (r && r.then) r.then(draw, draw); } catch (err) { log(err.message); } draw(); });
-  draw(); log('Ready. Ana and Ben each have two devices. Change something, sync, and compare.');
+  let busy = Promise.resolve();
+  app.addEventListener('click', e => { const el = e.target.closest('button[data-a]'); if (!el) return; const d = devices[Number(el.dataset.i)]; busy = busy.then(() => acts[el.dataset.a](d)).catch(err => log(err.message)).then(draw); window.harnessBusy = busy; });
+  await draw(); log('Ready. Ana and Ben each have two devices. Change something, sync, and compare.'); window.harnessReady = true; window.harnessBusy = busy;
 })();
 </script>
 </body>

@@ -19,6 +19,8 @@
 
     /* The account comes from the token alone. Anything in the request that names an account is ignored. */
     function push(token, records) {
+      if (!Array.isArray(records)) throw new Error('records must be an array');
+      if (records.length > Core.MAX_BATCH) throw new Error('too many records in one call');
       const a = acct(token), limit = Math.floor(now()) + Core.MAX_SKEW, results = [];
       (records || []).forEach(r => {
         if (!Core.valid(r)) { results.push({ k: r && r.k, status: 'invalid' }); return; }
@@ -70,15 +72,38 @@
     return t;
   }
 
-  /* storage that lives in memory and can be told to fail, standing in for the browser's */
-  function MemoryStorage() {
-    const m = {};
-    const s = { failWrites: 0, writes: 0,
-      getItem: k => (k in m ? m[k] : null),
-      setItem(k, v) { if (s.failWrites > 0) { s.failWrites--; throw new Error('storage full'); } s.writes++; m[k] = String(v); },
-      removeItem(k) { delete m[k]; }, keys: () => Object.keys(m) };
-    return s;
+  /* A database that lives in memory, with the same promise as IndexedDB: every tx() is one transaction, writers
+     run one at a time, and a transaction that throws (or whose commit fails) leaves nothing behind.
+     One MemoryDb stands for one browser's storage for one account. Several AccountStores may share it, which is
+     how the tests model two open copies of the app. Values are copied in and out, as a real database does. */
+  function MemoryDb() {
+    let data = { rec: new Map(), out: new Map(), meta: new Map() }, chain = Promise.resolve();
+    const subs = [], copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+    const db = { failCommits: 0, commits: 0,
+      tx(mode, fn) {
+        const run = async () => {
+          const staged = { rec: new Map(), out: new Map(), meta: new Map() }, GONE = {};
+          const t = {
+            get: async (s, k) => { const v = staged[s].has(k) ? staged[s].get(k) : data[s].get(k); return v === GONE ? undefined : copy(v); },
+            put: (s, k, v) => { staged[s].set(k, copy(v)); },
+            del: (s, k) => { staged[s].set(k, GONE); },
+            all: async s => { const m = new Map(data[s]); staged[s].forEach((v, k) => { if (v === GONE) m.delete(k); else m.set(k, v); }); return Array.from(m.keys()).sort().map(k => [k, copy(m.get(k))]); }
+          };
+          const out = await fn(t);
+          if (mode === 'rw') {
+            if (db.failCommits > 0) { db.failCommits--; throw new Error('storage full'); }
+            for (const s in staged) staged[s].forEach((v, k) => { if (v === GONE) data[s].delete(k); else data[s].set(k, v); });
+            db.commits++; subs.forEach(f => f());
+          }
+          return out;
+        };
+        const p = chain.then(run, run); chain = p.catch(() => { /* the caller gets the error */ }); return p;
+      },
+      async destroy() { data = { rec: new Map(), out: new Map(), meta: new Map() }; },
+      onChange: f => { subs.push(f); },
+      isEmpty: () => !data.rec.size && !data.out.size && !data.meta.size };
+    return db;
   }
 
-  return { FakeServer, FakeTransport, MemoryStorage };
+  return { FakeServer, FakeTransport, MemoryDb };
 });

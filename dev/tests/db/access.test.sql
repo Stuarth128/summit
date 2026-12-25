@@ -76,7 +76,8 @@ select t.is('the next edit from that device is adjusted too', t.call('authentica
 select t.is('and still lands after the first', (select t > :skew_t and v = '2' from public.sync_records where user_id = :A and k = 'skew'), true);
 
 -- ---- bad input
-select t.is('bad records are marked, good ones still land', (select string_agg(x ->> 'status', ',') from jsonb_array_elements(t.call('authenticated', :'ana', $$select public.sync_push('[{"k":"","t":1},{"k":"a","t":-1},{"k":"a","t":1.5},{"k":"a","t":"1"},{"k":"a","t":1,"d":"bad id!"},{"t":1},5,{"k":"good","t":1,"d":"dev-a","v":true}]')$$) -> 'results') x), 'invalid,invalid,invalid,invalid,invalid,invalid,invalid,accepted');
+select t.is('bad records are marked, good ones still land', (select string_agg(x ->> 'status', ',') from jsonb_array_elements(t.call('authenticated', :'ana', $$select public.sync_push('[{"k":"","t":1},{"k":"a","t":-1},{"k":"a","t":1.5},{"k":"a","t":"1"},{"k":"a","t":1,"d":"bad id!"},{"t":1},5,{"k":"a","t":1000000000000000},{"k":"good","t":1,"d":"dev-a","v":true}]')$$) -> 'results') x), 'invalid,invalid,invalid,invalid,invalid,invalid,invalid,invalid,accepted');
+select t.is('a value over the size limit is refused, one just under it is taken', (select string_agg(x ->> 'status', ',') from jsonb_array_elements(t.call('authenticated', :'ana', $$select public.sync_push(jsonb_build_array(jsonb_build_object('k', 'big', 't', 2, 'v', repeat('x', 65536)), jsonb_build_object('k', 'fits', 't', 2, 'v', repeat('x', 65534))))$$) -> 'results') x), 'invalid,accepted');
 select t.is('not an array', t.try('authenticated', :'ana', $$select public.sync_push('{"k":"a"}')$$), '22023');
 select t.is('more than 500 in one call', t.try('authenticated', :'ana', $$select public.sync_push((select jsonb_agg(jsonb_build_object('k', 'n' || g, 't', 1)) from generate_series(1, 501) g))$$), '22023');
 
