@@ -1,0 +1,45 @@
+# Account sync: where things stand
+
+One page. Details are in the documents named in each row. Updated 25 December 2026.
+
+**Production:** the planner is v12 on `main` (`54771dd`), still using its GitHub sync. Nothing in this work is part
+of it. All account-sync work is on the branch `claude/account-sync-foundation` and has never been merged.
+
+| Step | State | Evidence | Document |
+| --- | --- | --- | --- |
+| M1 sync engine, outbox, merge rule | Done, local tests | 18 engine tests; two-page IndexedDB 15 | `dev/SYNC.md` |
+| M2 database: tables, lock-down, push and pull | Applied to the development project; **frozen** | fingerprint `0141886b…e057`, 9,976 bytes | `dev/SYNC-M2.md` |
+| Session check: a signed-out session stops at once | Applied to the development project; **frozen** | fingerprint `9e5143e7…5bf2`, 3,699 bytes | `dev/SYNC-SESSIONS.md` |
+| Gate A: lock-down, isolation, direct access, revocation | **Passed on hosted**, made-up users, both key kinds | 74 checks at `53d08c1` | `dev/SYNC-SESSIONS.md` section 5 |
+| M3 preparation: sign-in session, adapter, development page | Done, simulated; not in the app | 11 account tests; page 29 | `dev/SYNC-M3.md` |
+| Backup and restore module | Done, local | 7 drill tests | `dev/SYNC-GATE-B.md` |
+| Gate B1: recovery on hosted, made-up records | **Passed on hosted**, one run, publishable key | 36 of 36 at `2bf54f6` | `dev/SYNC-GATE-B.md` |
+| Gate B2: one real email code to the owner | **Passed on hosted**, 25 Dec 2026 | six checks, clean-up verified, at `6013b67` | `dev/SYNC-GATE-B.md` |
+| Gate B3: installed app on a real iPhone | **Not started.** Proposal written; needs separate approval | none | `dev/SYNC-GATE-B.md` |
+| B4 pause and restore; B5 recovery written and tried; B6 decisions | Open | none | `dev/SYNC-GATE-B.md` |
+| Wiring the app to all this; the real migration | Not started; after every gate | none | `dev/SYNC-M3.md`, `dev/SYNC-GATE-B.md` |
+
+**Standing rules**
+
+- Both migration files are frozen; a database change is a new file. A test checks their fingerprints.
+- No project address, key, email address or personal data in this repository. This session has never connected to
+  the hosted project; the administrator runs the scripts in `dev/hosted/` and reports back.
+- Free plans only. No trial, card, domain or paid feature without separate approval.
+- The sync files are not loaded by `index.html` or cached by `sw.js`.
+- A test page for a phone needs a different **host** from the planner's. A different path or repository under the
+  same account is the same origin.
+
+**Known limits to carry forward**
+
+- Mail: the free project's built-in sign-in email is a link, not a code, and cannot be edited. B2 used a temporary
+  mail setup that has been removed. There is no mail route for anyone but the owner. The project's code length is
+  8; the app's field takes 6.
+- Never exercised: Safari, an iPhone, an installed app, a second real device signing in by code.
+- The free plan may pause and has no automatic backups; export is the backup.
+- The session check protects only the two sync functions.
+- Journal photos stay on the device.
+
+**To run everything locally** (made-up data only; needs Node, Playwright and a local PostgreSQL):
+`node --test dev/tests/sync.test.js dev/tests/account.test.js dev/tests/backup.test.js dev/tests/b2-build.test.js`,
+then `bash dev/tests/db/run.sh`, `hosted-scripts.sh`, `recovery-script.sh` and `b2-page.sh` in `dev/tests/db/`,
+then the four `dev/tests/ui-*.js` scripts with `python3 -m http.server 8765` running.

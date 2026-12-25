@@ -29,8 +29,8 @@ goes there, never here. Before every commit, search the changed files for anythi
   session, provider adapter). Not loaded by `index.html` or cached by `sw.js`; keep it that way until integration
   is approved. Read `dev/SYNC.md`, then `dev/SYNC-M3.md`. Sign-in by email code is simulated only. No project
   address or key belongs in this repository. `js/sync-backup.js` is the independent backup and restore; nothing
-  real moves until every part of `dev/SYNC-GATE-B.md` is done (B1 passed on the hosted project; B2 real email and
-  B3 iPhone not started). A test page for a phone needs a different HOST from the planner's: another repository
+  real moves until every part of `dev/SYNC-GATE-B.md` is done (B1 and B2 passed on the hosted project; B3 iPhone
+  not started; no mail route for anyone but the owner). Current state in one page: `dev/SYNC-STATUS.md`. A test page for a phone needs a different HOST from the planner's: another repository
   under the same account is the same origin and is not isolation.
 - `supabase/migrations/`: the database side (tables, lock-down, push and pull functions, session check). **Both
   files are applied to the development project and frozen: never edit them, add a new file.** The test suite

@@ -1,8 +1,7 @@
 # Gate B: real email, backup and recovery
 
-Status: **B1 has passed on the hosted development project with made-up records** (results below). B2 (one real
-email code to the owner) and B3 (a real iPhone) have not been started and each needs its own approval. B4 to B6
-are open. Gate A passed earlier; see `dev/SYNC-SESSIONS.md`.
+Status: **B1 and B2 have passed on the hosted development project** (results below). B3 (the installed app on a
+real iPhone) has not been started and needs its own approval. B4 to B6 are open. Gate A passed earlier; see `dev/SYNC-SESSIONS.md`.
 
 Until every part of Gate B is done and written down, the app keeps its existing GitHub sync, nothing here is
 part of the app, and no real record goes into any hosted project. Everything stays on free plans.
@@ -153,9 +152,54 @@ the users signed in by password, not by email code.
 
 ### B2. One email code to the owner's own address
 
-Status: **blocked on a mail decision. No real mail has been sent, no user created, no setting changed.** Approved
-in principle. A command-line script (`dev/hosted/otp-check.js`) and a browser page (`dev/b2/`) are written and
+Status: **PASSED on the hosted development project on 25 December 2026**, with one real email to the owner's own
+inbox. The results as reported are in "B2 hosted results" below; the sections after it are kept as the record
+of how the route was chosen. Originally: blocked on a mail decision. A command-line script (`dev/hosted/otp-check.js`) and a browser page (`dev/b2/`) are written and
 have passed only against the local stand-in with a made-up address.
+
+#### B2 hosted results
+
+Reported by the owner at 17:47 Honduras time on 25 December 2026 and checked independently on the same Mac page.
+No personal address, key or code was given to this session or written anywhere in this repository.
+
+**Route used:** option 1 below (free Resend as a temporary SMTP server) with the loopback page on the owner's Mac.
+
+| Item | As reported |
+| --- | --- |
+| Code | Commit `6013b67f9a3d0590b552fa44b21b691654d6ad6d`, built with `--local-hosted` in a temporary checkout on the Mac. Exactly nine files, verified with `verify.sh`. |
+| Page | `http://127.0.0.1:8791`, the expected project host, no planner data visible, `0 of 2` at the start. |
+| Mail service | Resend free plan (3,000 a month, 100 a day), pay-as-you-go off, no trial, no domain. A temporary key with sending access only, created by the owner and typed privately into the development project's SMTP settings. |
+| Project mail settings for the test | SMTP `smtp.resend.com:465` with Resend's test sender. Turning SMTP on unlocked template editing; the template was set to a subject and the code (`{{ .Token }}`), with no link. Code length changed from 8 to 6. The rate limit, which SMTP had raised to 30 an hour, was put back to 2 an hour before the run; minimum interval 60 seconds. Email sign-in on, sign-up and anonymous sign-up off, confirm email on. |
+| User | One temporary test account, created by hand and auto-confirmed with no confirmation mail, at the owner's own exact address (the same address as the Resend account). |
+| Request | `request 1 of 2: accepted by the project`. One email only. |
+| Delivery | One real message, subject "Your Summit development sign-in code", in that exact inbox; shown as Opened in Resend's own list. The code was typed by the owner. |
+| The six checks | PASS signed in with the six-digit code, entered 34 s after the request was accepted. PASS one made-up record uploaded; the account held 0 before. PASS an empty second store restored 1 record, identical. PASS the session renews and the renewed token works. PASS signed out. PASS the old session refused at once: HTTP 403, code 28000. |
+| Clean-up on the device | VERIFIED: both databases deleted, 0 remaining, 0 storage keys other than the send counter, 0 session storage, 0 cookies. |
+| Verdict | `RESULT: PASS` |
+| On the service afterwards | 0 sessions for the test user; 1 temporary user; 1 made-up record. That user was then deleted: no users. |
+| `readback2.sql`, before the run and at the end | Both exactly: `{"rows":{"sync_records":0,"sync_accounts":0},"policies":0,"functions":["sync_canon","sync_compare","sync_pull","sync_pull_inner","sync_push","sync_push_inner","sync_session_uid"],"migration":"20261226000000","tables_rls":{"sync_records":true,"sync_accounts":true},"api_executable":["sync_pull:authenticated","sync_push:authenticated"],"api_table_grants":0,"definer_with_path":5}` |
+| Rollback, read back | Template reset to the default (subject "Your sign-in link", `ConfirmationURL`). Code length back to 8, saved. SMTP disabled. Rate limit 2 an hour and 60 seconds. Sign-up guards unchanged. The temporary Resend key deleted (none remain); the free Resend account remains. |
+| Mac | Server stopped and the address no longer reachable; the page closed; the two temporary folders removed. |
+| Elsewhere | No production deployment or data; main unchanged at `54771dd`; no charges. |
+
+**What this establishes:** against the real development service, the app's own adapter can request a code, the
+code arrives as a real email, signing in with it issues a session, a record syncs and is restored into a second
+empty store, the session renews, and after sign-out the old session is refused immediately.
+
+**Limits, which still stand:**
+
+- **One inbox.** The message went to the owner's own address, which is also the Resend account's address.
+  Resend's test sender reaches no one else, so this does not show that mail can be sent to any other person.
+  There is still no mail route for other users (B6).
+- **One browser.** The Mac's in-app browser. Not Safari, not an iPhone, not an installed app.
+- **The second store was not a second device.** It was a second empty database in the same page, using the same
+  session. Recovery on a separate device with no shared state was shown in B1, by password sign-in.
+- **The page cannot be installed**, so nothing about the Home Screen app was tested.
+- **The mail setup was temporary and has been removed.** The project is back on its built-in mailer, whose
+  sign-in email is a link, not a code, and cannot be edited on the free plan. Sign-in by code will not work
+  again until a mail route is put in place.
+- The code length was 6 only for the test; the project's own setting is 8. The app's code field accepts exactly
+  six digits, so the two must be made to agree when a mail route is chosen.
 
 #### What the real project showed, and the decision it forces
 
@@ -267,11 +311,10 @@ for. Nothing needs undoing: a failed sign-in writes nothing.
 Pass for B2: both stages as expected, on the hosted development project, with the owner's own address. That
 still leaves the on-screen sign-in in a browser and on a phone, which is B3.
 
-#### B2 on the owner's Mac, served from loopback only (the preferred route)
+#### B2 on the owner's Mac, served from loopback only (the route that was used)
 
-Status: **route verified with the simulated page; the real test has not been run.** No real mail, no project
-access or change, nothing published. The mail option above is still undecided, and nothing here can start until
-it is.
+Status: **used for the real test, which passed**; see "B2 hosted results". The steps are kept for the record and
+for any repeat.
 
 **What was verified, as reported by the administrator on the owner's Mac:** the checkout pinned at commit
 `72be94743146855f685229dc530a6da8e2f62cc3` was cloned into a temporary folder and served at
@@ -475,12 +518,52 @@ installed planner. It gives no isolation and must not be used.
 **What is required:** an origin that differs from the planner's in host (the scheme stays `https`, the port
 stays 443), at no cost and with no trial, that can be published from this cloud session without a Mac.
 
-**Proposed route, to be confirmed when B3 is approved:** a free GitHub **organization** created by the owner
-for this purpose only, with one public repository and its Pages site. An organization's pages are served from
-`<organization>.github.io`, a different host from `<user>.github.io`, so a different origin. Organizations and
-Pages for public repositories are free. To be checked at that time rather than assumed: that the plan is still
-free with no trial, and that `github.io` is still on the public suffix list (which makes the two hosts different
-sites as well as different origins).
+**Decision proposal for B3 (nothing built, deployed or created; needs the owner's separate approval)**
+
+The question B3 answers is the one nothing so far can: does the app keep working as an installed Home Screen app
+on the real iPhone, across restarts, offline, two open copies, and a delete and reinstall. B1 and B2 used Node
+and a Mac browser tab.
+
+*Proposed:* a separate, installable development preview on its own origin, using a made-up test user by default.
+
+- **Hosting:** a free GitHub **organization** created by the owner for this purpose only, with one public
+  repository named `<organization>.github.io`, so the site is the root of that host. Free plan, no trial, no
+  payment method, no domain purchase, no DNS. If any of those is asked for, stop.
+- **Distinct origin, verified not assumed:** the preview shows its `location.origin`; it must read
+  `https://<organization>.github.io` and differ in host from the planner's. With the planner installed and in
+  use on the same phone, the preview lists the storage it can see and must show none of the planner's. Also to
+  be checked at that time: that `github.io` is on the public suffix list.
+- **A different package from B2.** The B2 page is deliberately not installable (`manifest-src 'none'`,
+  `worker-src 'none'`). B3 needs an installable page, so its policy allows its own manifest and its own service
+  worker and nothing more: `manifest-src 'self'`, `worker-src 'self'`, `img-src 'self'` for the icon, everything
+  else as now, `connect-src` only the development project. Its manifest has its own name ("Summit dev test"),
+  its own icon, and `scope` and `start_url` at its own root. The service worker caches only its own files.
+- **Publishing needs no Mac:** the package is built from a pinned commit and uploaded through the web interface,
+  then checked with `verify.sh`.
+- **Mail:** a sign-in by code on the phone needs the temporary mail setup from B2 again (same rules, same
+  rollback), or a test user signed in another way decided at that time. That is part of the approval.
+
+*What is checked on the phone, each written down with the iOS version:*
+
+1. Install to the Home Screen from Safari; it opens as its own app, separate from the planner.
+2. Sign in inside the installed app; whether the code field offers the code from Mail.
+3. Records survive closing the app, restarting the phone, and several days without opening it.
+4. Offline: changes made in airplane mode wait, and upload when the connection returns.
+5. Two copies at once (the installed app and Safari on the same origin) do not lose each other's changes.
+6. Delete the **preview** app and install it again; signing in restores everything.
+7. Sign-out leaves nothing behind for the next person.
+
+*What B3 must not do:* delete, reinstall or alter the existing installed planner on the phone; use production
+data or the existing GitHub sync; use any path under the planner's own host; involve a trial, a card or a
+charge; require a Mac to stay on.
+
+*Clean-up:* delete the test user and run the readback; delete the preview app from the phone; delete the
+repository and the organization; confirm the address no longer serves the page; mail rollback if mail was used.
+
+*Alternatives considered:* another repository under the owner's own account (rejected: same origin as the
+planner); a tunnel to a computer (rejected: third party, needs a machine on); a custom domain (rejected: costs
+money); serving from the Mac to the phone over the home network (rejected: iOS needs HTTPS to install, and a
+local certificate means a warning to click through).
 
 **Proof of isolation, before any sign-in on the phone:**
 
