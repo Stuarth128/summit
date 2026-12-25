@@ -24,6 +24,8 @@ goes there, never here. Before every commit, search the changed files for anythi
   installed copies keep the old ones.
 - `widget.js`: a script the user copies from the app into Scriptable (iPhone widgets). The app fills in the
   `__PLACEHOLDER__` values when copying.
+- `js/sync-core.js`: the account sync foundation (merge rule, per-account outbox, push/pull engine). It is not
+  loaded by `index.html` or cached by `sw.js`, and must stay that way until sign-in exists. Read `dev/SYNC.md`.
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
   `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.
 
@@ -49,7 +51,13 @@ repository through the GitHub Contents API. The same matching rules (`P.matches`
     python3 -m http.server 8765        # then open http://localhost:8765/
 
 On localhost the app loads `dev/sample-plan.json` by itself when no plan is stored. Check changes at a phone
-width (375 by 812) in both light and dark, and watch the console. There is no test suite; test by using it.
+width (375 by 812) in both light and dark, and watch the console.
+
+    node --test dev/tests/sync.test.js     # the sync engine, no dependencies
+    node dev/tests/ui-regression.js        # the app on the demo plan; needs Playwright and the server above
+    node dev/tests/ui-tabs.js              # tab switching
+
+Tests use made-up data only. Never point them at a real plan or a real account.
 
 ## Design direction
 
