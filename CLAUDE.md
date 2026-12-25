@@ -33,7 +33,7 @@ goes there, never here. Before every commit, search the changed files for anythi
 - `supabase/migrations/`: the database side (tables, lock-down, push and pull functions, session check). **Both
   files are applied to the development project and frozen: never edit them, add a new file.** The test suite
   checks their fingerprints. Read `dev/SYNC-M2.md` and `dev/SYNC-SESSIONS.md` (hosted evidence; Gate A passed);
-  `bash dev/tests/db/run.sh` and `bash dev/tests/db/hosted-scripts.sh` test locally. This session cannot reach
+  `bash dev/tests/db/run.sh`, `hosted-scripts.sh` and `recovery-script.sh` in the same folder test locally. This session cannot reach
   the hosted project (`dev/SYNC-ACCESS.md`); the administrator runs `dev/hosted/` and reports back.
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
   `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.

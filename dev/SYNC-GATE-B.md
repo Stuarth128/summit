@@ -49,21 +49,75 @@ Each part needs its own approval before it starts. Report results as text; never
 
 ### B1. Recovery drill on the hosted development project (made-up records)
 
-Needs the development page to reach the project, so it runs on the administrator's or owner's own computer.
+Status: **approved; script written; NOT yet run on the hosted project.** It has passed only against a local
+stand-in (`bash dev/tests/db/recovery-script.sh`), with both kinds of public key. Do not record B1 as passed
+until the administrator's results are in this file.
 
-1. Serve the repository locally (`python3 -m http.server 8765`) at the commit named in the handoff, and open
-   `http://localhost:8765/dev/account.html`.
-2. Create one made-up confirmed test user in the dashboard, with a throwaway password. The page signs in by
-   email code, so for this step use the owner-address test in B2 instead, **or** wait for a small script that
-   signs a test user in by password and runs the drill from the command line (to be written when B1 is approved).
-3. With the signed-in test account: add a few made-up records, sync, export the backup, note the count and
-   fingerprint.
-4. Delete the test user in the dashboard (its rows go with it), create a new one, sign in, confirm zero records.
-5. Restore the file. The page must say the account matches the file exactly. Sync.
-6. Sign out, sign in again: the same records, by count and fingerprint.
-7. Delete the test user. `dev/hosted/readback2.sql` must show rows 0 and 0.
+The script is `dev/hosted/recovery-check.js`. It uses the app's own sync, adapter and backup code and the app's
+own XP code. Node has no IndexedDB, so each "device" keeps its records in the in-memory database driver the
+engine tests use; every stage starts from wholly empty storage. It signs the two test users in by password. It
+never deletes anything on the project, never uses an administrator key, and never prints or stores a key,
+password, token or address.
 
-Pass: same count and fingerprint before and after, on the real backend.
+**It proves two separate things:**
+
+1. **Clean-device recovery, no backup involved.** Account A is filled with 1,604 made-up records (153 of them
+   deletions), uploaded in 9 batches. A second empty device reads them back in 4 pages; that readback is the
+   reference. A third, wholly fresh device then signs in to A and must end up with the same records one by one,
+   the same count, deletions, fingerprint and XP, and nothing waiting to upload.
+2. **Independent export and restore into a different account.** A fresh device exports A to a local file. The
+   administrator deletes A. The file is checked, restored into the empty account B, and uploaded. Another wholly
+   fresh device signs in to B and must hold exactly the file's records, with the same fingerprint and XP as the
+   original account.
+
+All record times are between 27 and 41 days before the project's own clock (read from its response), so the
+project never has to pull one back; the script fails if even one record is adjusted, refused or stale.
+
+**Before starting (administrator):**
+
+- Both migrations applied; `dev/hosted/readback2.sql` shows rows 0 and 0.
+- In Authentication, Users: add two users with made-up `example.com` addresses and throwaway passwords,
+  confirmed, no mail. Call them A and B. They must be new and empty.
+- Check out the commit named in the handoff. Choose an evidence folder **outside** the repository.
+
+**Environment for every command** (nothing is passed on the command line except the stage and the folder):
+
+    export SUPABASE_URL=https://<project>.supabase.co
+    export SUPABASE_ANON_KEY=<legacy public anon key>        # or: export SUPABASE_PUBLISHABLE_KEY=<sb_publishable_...>
+    export TEST_A_EMAIL=... TEST_A_PASSWORD=... TEST_B_EMAIL=... TEST_B_PASSWORD=...
+    EV=~/summit-recovery-evidence-1
+
+**The exact sequence:**
+
+| # | Who | Action | Expected |
+| --- | --- | --- | --- |
+| 1 | script | `node dev/hosted/recovery-check.js seed --dir "$EV"` | 7 PASS, `STAGE seed: PASS`, exit 0 |
+| 2 | script | `node dev/hosted/recovery-check.js clean-device --dir "$EV"` | 7 PASS, exit 0 |
+| 3 | script | `node dev/hosted/recovery-check.js export --dir "$EV"` | 3 PASS, exit 0; writes `backup-A.json` in the folder |
+| 4 | administrator | Delete user A in the dashboard. | A's rows go with the user |
+| 5 | script | `node dev/hosted/recovery-check.js verify-gone --dir "$EV"` | 2 PASS, exit 0 |
+| 6 | script | `node dev/hosted/recovery-check.js restore --dir "$EV"` | 7 PASS, exit 0 |
+| 7 | script | `node dev/hosted/recovery-check.js verify-restore --dir "$EV"` | 8 PASS, exit 0 |
+| 8 | administrator | Delete user B. Run `dev/hosted/readback2.sql`. | rows 0 and 0, everything else as before |
+| 9 | script | `node dev/hosted/recovery-check.js cleanup-check --dir "$EV"` | 2 PASS, exit 0 |
+
+36 checks in all. Each line is `PASS <what> — <numbers>` or `FAIL ...`; each stage ends with
+`STAGE <name>: PASS` or `FAIL` and the kind of key used. The seed stage also prints two `INFO` lines: the clock
+difference in seconds, and the reference (`count` 1604, `deletions` 153, a fingerprint, an XP total). The
+fingerprint differs from run to run because the times are relative to the day of the run.
+
+**It stops safely.** Exit 2 and `STOPPED: ...` with nothing further changed when: a stage is run before the one
+it depends on; a stage that already passed is run again in the same folder; account A or B is not empty when it
+must be; B turns out to be the same account as A; a test user cannot sign in. Exit 1 when a check fails. A
+failed stage can be run again once the cause is fixed, except that a failed `restore` needs a new empty user B
+(delete and re-add it). A whole new run needs a new evidence folder and new users.
+
+**Report back, as text:** the full output of each stage, the two readback values, and whether one or both kinds
+of key were used. The evidence folder holds `state.json` (the outputs, no secrets) and `backup-A.json` (made-up
+records only); keep or delete it.
+
+Pass for B1: all nine steps as expected on the hosted development project. A second run with the other kind of
+key is recommended, with new users and a new folder.
 
 ### B2. One email code to the owner's own address (separate approval; the only real email)
 
@@ -84,9 +138,28 @@ Pass: sign-in by code works end to end; a signed-out session is refused; no secr
 
 ### B3. iPhone, installed app (made-up account)
 
-The development page only runs on localhost, so this needs a deliberate, approved way to put a test page on the
-phone. Options, to be chosen when B3 is approved: a temporary non-production branch page, or the phone opening
-the computer's local server over the home network. Nothing is deployed to the production address for this.
+Not started, and nothing below has been built or deployed.
+
+**The obstacle:** `dev/account.js` deliberately refuses to run anywhere but `localhost`, and an iPhone can only
+install a web app from an HTTPS address. So the phone test needs its own isolated HTTPS preview. It must not be
+the production address and must not share storage with the real app.
+
+**Design, to build when B3 is approved:**
+
+- **A separate throwaway site on its own address**, not a path under the production site. A web app's storage
+  and its service worker belong to the address it is served from, so a different address cannot read or disturb
+  the installed planner. The simplest free route is a second, disposable repository under the personal account
+  with its own Pages site, holding only the development page and the sync files, built from a pinned commit of
+  this branch. It is deleted after the test.
+- **The localhost check becomes an explicit allow-list** in the preview copy only: exactly that preview address
+  and nothing else. The copy in this repository keeps refusing everything but localhost.
+- **Same protections as the development page:** the Content-Security-Policy, no inline script, `noindex`, the
+  "development" label on screen, its own manifest name and icon so it cannot be mistaken for the planner, and
+  no service worker beyond what is needed to install.
+- **No key in the preview's files.** The project address and the public key are typed on the phone and kept for
+  that tab, as now. Only the hosted development project and a made-up test user are used.
+- **Not acceptable:** serving it from the production site or its repository's Pages; a third-party tunnel to a
+  computer; anything that needs a paid plan.
 
 Check on the phone, installed to the Home Screen:
 
