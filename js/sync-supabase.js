@@ -35,11 +35,16 @@
     if (kind !== 'public') throw fail('bad_request', 'That does not look like the project\'s public anon key.');
     if (!doFetch) throw fail('bad_request', 'No way to make requests here.');
 
+    /* The public key always goes in `apikey`. The bearer token is the signed-in user's access token. With no user:
+       a legacy anon key (a JWT) is also sent as the bearer token; a new publishable key is NOT, because it is not a
+       JWT and the platform rejects it there. */
+    const legacy = !/^sb_publishable_/.test(key);
+    function headers(bearer) { const h = { 'Content-Type': 'application/json', apikey: key }; if (bearer) h.Authorization = 'Bearer ' + bearer; else if (legacy) h.Authorization = 'Bearer ' + key; return h; }
     async function call(path, body, bearer, where) {
       let res;
       try {
         res = await doFetch(url + path, { method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-          headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + (bearer || key) }, body: JSON.stringify(body || {}) });
+          headers: headers(bearer), body: JSON.stringify(body || {}) });
       } catch (e) { throw fail('offline', 'No connection.'); }
       let data = null; try { const text = await res.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
       if (res.ok) return data;

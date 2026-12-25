@@ -4,7 +4,7 @@
 #    in between must see neither. 2. Many writers at once while a reader follows with its cursor: the reader must
 #    end up with every row, having never skipped one.
 set -euo pipefail
-DB="$1"; A='{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}'
+DB="$1"; A='{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","session_id":"aaaaaaaa-0000-4000-8000-000000000001"}'
 q() { psql -X -q -At -v ON_ERROR_STOP=1 -d "$DB" "$@"; }
 as_ana() { q -v claims="$A" <<SQL
 begin; select set_config('request.jwt.claims', :'claims', true) \gset x_

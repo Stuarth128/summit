@@ -30,8 +30,10 @@ goes there, never here. Before every commit, search the changed files for anythi
   is approved. Read `dev/SYNC.md`, then `dev/SYNC-M3.md`. Sign-in is simulated only. No project address or key
   belongs in this repository.
 - `supabase/migrations/`: the database side (tables, lock-down, push and pull functions). The first file is
-  applied to the development project and is frozen: never edit it, add a new file. Read `dev/SYNC-M2.md`;
-  `bash dev/tests/db/run.sh` tests it locally. This session cannot reach the hosted project (`dev/SYNC-ACCESS.md`).
+  applied to the development project and is frozen: never edit it, add a new file. The second file (session check)
+  is written and tested locally but not applied. Read `dev/SYNC-M2.md` and `dev/SYNC-SESSIONS.md`;
+  `bash dev/tests/db/run.sh` and `bash dev/tests/db/hosted-scripts.sh` test locally. This session cannot reach
+  the hosted project (`dev/SYNC-ACCESS.md`); the administrator runs `dev/hosted/` and reports back.
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
   `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.
 

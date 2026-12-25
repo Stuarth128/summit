@@ -1,7 +1,7 @@
 -- Access and behaviour tests for the sync migration, against local PostgreSQL with shim.sql loaded.
 \set ON_ERROR_STOP on
-\set ana '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}'
-\set ben '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}'
+\set ana '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated","session_id":"aaaaaaaa-0000-4000-8000-000000000001"}'
+\set ben '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated","session_id":"bbbbbbbb-0000-4000-8000-000000000001"}'
 \set A '''00000000-0000-4000-8000-00000000000a''::uuid'
 \set B '''00000000-0000-4000-8000-00000000000b''::uuid'
 select (floor(extract(epoch from clock_timestamp()) * 1000)::bigint - 60000) as now_ms \gset
@@ -15,6 +15,7 @@ select t.is('only push and pull are executable, and only when signed in',
   (select string_agg(p.proname || ':' || r.rolname, ',' order by p.proname, r.rolname) from pg_proc p cross join pg_roles r
     where p.pronamespace = 'public'::regnamespace and p.proname like 'sync_%' and r.rolname in ('anon', 'authenticated') and has_function_privilege(r.oid, p.oid, 'execute')),
   'sync_pull:authenticated,sync_push:authenticated');
+select t.is('the inner functions and the session check exist and are not callable from the API', (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('sync_push_inner', 'sync_pull_inner', 'sync_session_uid')), 3::bigint);
 select t.is('every function pins its search path', (select bool_and(array_to_string(proconfig, ',') like '%search_path=%') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'sync_%'), true);
 
 -- ---- two users write through the functions
@@ -41,10 +42,11 @@ select t.is('signed in, direct: ' || s, t.try('authenticated', :'ben', s), '4250
   $$delete from public.sync_records where user_id = '00000000-0000-4000-8000-00000000000a'$$,
   'truncate public.sync_records', 'update public.sync_accounts set rev = 0', 'delete from public.sync_accounts',
   $$insert into public.sync_accounts (user_id) values ('00000000-0000-4000-8000-00000000000a')$$,
-  $$select public.sync_canon('{}')$$, $$select public.sync_compare(1, 'a', null, 1, 'b', null)$$]) s;
+  $$select public.sync_canon('{}')$$, $$select public.sync_compare(1, 'a', null, 1, 'b', null)$$,
+  $$select public.sync_push_inner('[]')$$, 'select public.sync_pull_inner(0, 10)', 'select public.sync_session_uid()', 'select * from auth.sessions', 'delete from auth.sessions']) s;
 select t.is('signed-in role with no user in the claims', t.try('authenticated', '{"role":"authenticated"}', $$select public.sync_push('[]')$$), '28000');
 select t.is('signed-in role with empty claims, pull', t.try('authenticated', '', 'select public.sync_pull(0, 10)'), '28000');
-select t.is('a user id that is not a real user cannot create rows', t.try('authenticated', '{"sub":"00000000-0000-4000-8000-0000000000ff","role":"authenticated"}', $$select public.sync_push('[{"k":"x","t":1,"v":1}]')$$), '23503');
+select t.is('a user id that is not a real user is not signed in', t.try('authenticated', '{"sub":"00000000-0000-4000-8000-0000000000ff","role":"authenticated","session_id":"aaaaaaaa-0000-4000-8000-000000000001"}', $$select public.sync_push('[{"k":"x","t":1,"v":1}]')$$), '28000');
 select t.is('nothing was written by any refused attempt', (select count(*) from public.sync_records), 4::bigint);
 
 -- ---- retries, lost answers

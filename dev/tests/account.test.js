@@ -138,13 +138,15 @@ test('nothing secret is logged or put in an error, and stored sessions that look
 });
 
 /* ---------- the hosted adapter, against a pretend HTTP layer (NOT a real project) ---------- */
-function fakeHttp(auth) {
-  const calls = [], KEY = 'hdr.' + Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url') + '.sig';
+function fakeHttp(auth, publishable) {
+  const calls = [], KEY = publishable ? 'sb_publishable_localmock' : 'hdr.' + Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url') + '.sig';
   const res = (status, body) => ({ ok: status >= 200 && status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
   const wire = s => ({ access_token: s.access, refresh_token: s.refresh, expires_in: 3600, expires_at: Math.floor(s.expiresAt / 1000), token_type: 'bearer', user: s.user });
   async function f(url, init) {
     const u = new URL(url), body = JSON.parse(init.body || '{}'), bearer = (init.headers.Authorization || '').replace(/^Bearer /, ''); calls.push({ path: u.pathname + u.search, headers: init.headers, body, init });
     if (init.headers.apikey !== KEY) return res(401, { message: 'Invalid API key' });
+    /* as documented: a publishable key is not a JWT and is rejected as a bearer token */
+    if (publishable && bearer === KEY) return res(401, { message: 'Invalid JWT' });
     try {
       if (u.pathname === '/auth/v1/otp') { await auth.requestCode(body.email); return res(200, {}); }
       if (u.pathname === '/auth/v1/verify') return res(200, wire(await auth.verifyCode(body.email, body.token)));
@@ -194,6 +196,17 @@ test('hosted adapter (pretend HTTP only): request shapes, the public key only, e
   assert.deepEqual(errs.map(e => e.code), ['unauthorized', 'rate_limited', 'offline']);
   const text = errs.map(e => e.message + JSON.stringify(e)).join(' '); assert.equal(/echo|JWT|fr\.|fa\./.test(text), false, text);
   w.auth.online = true; await b.signOut({ discardPending: true }); assert.equal(by('/auth/v1/logout?scope=local').length, 1);
+});
+
+test('hosted adapter (pretend HTTP only): a new publishable key goes in apikey only, never as a bearer token', async () => {
+  const w = world(), http = fakeHttp(w.auth, true), provider = Supa.Provider({ url: 'https://abcdefghijklmnopqrst.supabase.co', anonKey: http.KEY, fetch: http.fetch }), phone = w.browser();
+  const a = Account({ provider, storage: phone.storage, dbFor: phone.dbFor, now: () => w.clock.t });
+  await a.requestCode(ANA); await a.verify(ANA, w.auth.inbox(ANA)); const sess = JSON.parse(phone.storage.getItem(a.keys.session));
+  await a.open().store.set('j:2027-01-06', { text: 'made-up line' }); await a.open().engine.sync(); w.tick(3 * 3600000); await a.open().store.set('h:2027-01-06:h-food', 1); await a.open().engine.sync();
+  const unsigned = http.calls.filter(c => /^\/auth\/v1\/(otp|verify|token)/.test(c.path)), signed = http.calls.filter(c => c.path.startsWith('/rest/v1/rpc/'));
+  assert.ok(unsigned.length >= 3 && unsigned.every(c => c.headers.apikey === http.KEY && !('Authorization' in c.headers)), 'no bearer token at all when nobody is signed in');
+  assert.ok(signed.length >= 4 && signed.every(c => c.headers.apikey === http.KEY && /^Bearer fa\./.test(c.headers.Authorization)), 'the user\'s own token when signed in');
+  assert.equal(signed[0].headers.Authorization, 'Bearer ' + sess.access); assert.equal(await a.open().store.outboxSize(), 0);
 });
 
 test('the account layer is not part of the installed app and holds no project details', () => {

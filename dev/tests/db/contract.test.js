@@ -17,7 +17,7 @@ function sql(script, vars) {
   return out[out.length - 1];
 }
 const asUser = (uid, call, vars) => JSON.parse(sql("begin;\nselect set_config('request.jwt.claims', :'claims', true) \\gset x_\nset local role authenticated;\n" + call + '\ncommit;\n',
-  Object.assign({ claims: JSON.stringify({ sub: uid, role: 'authenticated' }) }, vars)));
+  Object.assign({ claims: JSON.stringify({ sub: uid, role: 'authenticated', session_id: uid === ANA ? 'aaaaaaaa-0000-4000-8000-000000000001' : 'bbbbbbbb-0000-4000-8000-000000000001' }) }, vars)));
 /* the same shape as the pretend connection, with the same switch for a lost answer */
 function PgTransport() {
   const t = { loseAnswers: 0,

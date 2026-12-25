@@ -13,8 +13,14 @@ create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
 $$;
+-- the request's claims, and the table of live sessions: a row per sign-in, removed on sign-out (as documented)
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
+$$;
+create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade, not_after timestamptz, created_at timestamptz not null default now());
 grant usage on schema public, auth to anon, authenticated, service_role;
-grant execute on function auth.uid() to anon, authenticated, service_role;
+grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
+-- as on the platform, the API roles get nothing on the auth tables
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
@@ -22,6 +28,9 @@ alter default privileges in schema public grant all on functions to anon, authen
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'ana@example.test'),
   ('00000000-0000-4000-8000-00000000000b', 'ben@example.test');
+insert into auth.sessions (id, user_id) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000a'),
+  ('bbbbbbbb-0000-4000-8000-000000000001', '00000000-0000-4000-8000-00000000000b');
 
 -- test helpers: run one statement as an API role with given claims, and report what happened
 create schema t;

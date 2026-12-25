@@ -44,11 +44,11 @@ hosted project has only ever talked to a pretend HTTP layer. The installed app (
 | --- | --- | --- |
 | Where tokens live | One storage key. Never in an address, a message, an error or a log line; tests capture the console and every error and look for the tokens. | Web storage is readable by any script that runs on the page. The defence is that no outside script runs (below). A stricter option for later: keep only the renewal token, in IndexedDB. |
 | Cross-site scripting | The page builds the screen with `textContent`, never HTML; a record holding `<img onerror>` and `<script>` is shown as text and runs nothing (tested). The page has a Content-Security-Policy: scripts from this site only, no inline script, requests only to this site or a project address. The account files contain no `innerHTML`. | The real app builds HTML strings and escapes them by hand. Before sign-in goes into it: add the same policy to `index.html` and review every place a record is drawn. That is an M3 integration task. |
-| Stale or stolen session | Renewal tokens are single-use in the pretend service, and the client never uses one twice even with two copies open (tested). Sign-out ends the session on the server. | The hosted project's own settings decide the real behaviour: token lifetime, reuse detection, session time-box. To be read and set in the dashboard. |
+| Stale or stolen session | Renewal tokens are single-use in the pretend service, and the client never uses one twice even with two copies open (tested). | **Found on the hosted project: an access token keeps working after sign-out until it expires (an hour).** A second migration makes the sync functions refuse a session that no longer exists; proven locally, not yet applied. See `dev/SYNC-SESSIONS.md`. Hosted settings as found: 3,600-second tokens, reuse detection on; no session time-box on the free plan. |
 | Sign-out and shared devices | Records and session are removed; the next person finds nothing (tested in Node and in the browser, including across two open pages). | The device id stays, by design. Journal photos are a separate device-only store and are not covered. |
 | Cross-account isolation on a device | One database per user id; user ids are checked against a strict pattern before being used in a name. | Nothing. |
 | Cross-account isolation on the server | The database functions take the user from the sign-in alone; tested on local PostgreSQL (68 checks). | **Not tested on the hosted project.** That is the checklist below. |
-| Keys | The adapter accepts only the public key and refuses a secret one by its role or prefix. The project address must be `https://<name>.supabase.co`. Neither is stored in the repository; the page keeps them for one tab only. | The public key will be visible in the app by design. It must stay harmless: that is what the lock-down is for. |
+| Keys | The adapter accepts only the public key and refuses a secret one by its role or prefix. A new publishable key is sent as `apikey` only, never as a bearer token; a legacy anon key as both when no user is signed in. The project address must be `https://<name>.supabase.co`. Neither is stored in the repository; the page keeps them for one tab only. | The public key will be visible in the app by design. It must stay harmless: that is what the lock-down is for. |
 | Error text | The server's own error text is never shown or passed on, because it can repeat what was sent. Errors are mapped to a few plain messages. | Nothing. |
 | Abuse | Code shape checked first; rate limits honoured. | The hosted project's rate limits and a bot check on code requests are dashboard settings, to be reviewed before any public use. |
 | Backups | None yet. | The pre-migration gate stands: export from the dev project, wipe, import into an empty account, compare record by record and by XP. The free plan has no automatic backups and may pause. |
@@ -64,6 +64,11 @@ hosted project has only ever talked to a pretend HTTP layer. The installed app (
 - Email change, account deletion, a second sign-in method and export are later milestones.
 
 ## Hosted verification checklist (development project only)
+
+**Update:** steps 1 to 5 and 8 below were run by the administrator with the scripts at commit `ec20719`. The
+results, what they do and do not prove, the one failure (an access token still working after sign-out), the fix
+and the next steps are in `dev/SYNC-SESSIONS.md`. Steps 6 (owner email code) and 7 (pause and restore) were not
+attempted. The scripts named below have since been rewritten; use `dev/SYNC-SESSIONS.md` for the current steps.
 
 Done so far, by the administrator, from the dashboard:
 
