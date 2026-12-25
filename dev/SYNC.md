@@ -1,5 +1,7 @@
 # Account sync: foundation (M1)
 
+The database side (M2 preparation) is in `dev/SYNC-M2.md`.
+
 Status: **foundation only.** There is no sign-in, no hosted service and no real account anywhere in this work.
 The installed app does not load any of it; its `Store` and its GitHub sync are exactly as in v12.
 
@@ -10,7 +12,7 @@ The installed app does not load any of it; its `Store` and its GitHub sync are e
 | `js/sync-core.js` | The provider-neutral engine: the merge rule, one account's records and outbox on a device (`LocalStore`), and the push/pull exchange (`Engine`). No network code, no service names. |
 | `dev/sync-fake.js` | A pretend server, a pretend connection with fault switches, and in-memory storage. Tests and the harness only. |
 | `dev/sync-harness.html` | An opt-in page: two made-up accounts with two pretend devices each. Runs on localhost only and refuses anywhere else. |
-| `dev/tests/sync.test.js` | 15 tests of the engine. No dependencies beyond Node. |
+| `dev/tests/sync.test.js` | 15 tests of the engine, plus one marked "to do" that reproduces the M3 gate below. No dependencies beyond Node. |
 | `dev/tests/ui-regression.js`, `ui-tabs.js` | The existing UI and tab-switch checks on the demo plan, now kept in the repository. Need Playwright. |
 
 ## Running it
@@ -69,6 +71,10 @@ load `js/core.js` untouched and check that a reinstall and repeated sends give t
 
 ## Limits, stated plainly
 
+- **M3 gate: two open copies of the app on one account lose edits.** Each `LocalStore` rewrites the whole state
+  from its own memory, so a second tab removes the first tab's change and its outbox entry. Reproduced by the
+  "M3 gate" test. Must be fixed (one IndexedDB transaction per change, or a single writer) before integration.
+- Device ids are limited to letters, digits, dot, dash and underscore, so they sort the same in a database.
 - **Not wired into the app.** Nothing a user does in v12 goes through this engine yet (that is M3).
 - **The pretend server's account separation is not evidence about a real database.** It shows the client and the
   contract keep accounts apart. Real isolation is the database's row policies, tested in M2.
@@ -82,12 +88,10 @@ load `js/core.js` untouched and check that a reinstall and repeated sends give t
 - **Journal photos and archives are out of scope.** They stay on the device. The decision to put them in the
   account is deferred until there is private, per-user file storage with its own access rules (planned after M2).
 
-## For M2: a note that must not be lost
+## Commit order (handled in M2)
 
-The pull cursor relies on version numbers becoming visible in order. With a plain database sequence two
-transactions can commit out of order, and a device that pulled in between would skip a row for ever. The real
-`push` must serialise per account (for example a per-user advisory lock inside the function) or issue the
-version from a per-user counter row locked in the same transaction.
+The pull cursor relies on version numbers becoming visible in order. The database function locks the account's
+row while it issues them; see `dev/SYNC-M2.md`. Any other server must give the same guarantee.
 
 ## M2 setup: what the owner does (free plan, nothing paid)
 
@@ -103,9 +107,8 @@ Nothing below has been done. Menu names are from memory of Supabase's dashboard 
    template must show the six-digit code (the `{{ .Token }}` field), because a link would open Safari instead
    of the installed app.
 5. Know the limit of the built-in mailer: about two emails an hour, and it may only deliver to members of the
-   project's own team. For the first tests use your own address, and invite a second address you control as a
-   team member so the second test user can receive a code. A domain and a mail provider come later.
-6. Do not create tables by hand. The next session will provide the SQL (tables, row policies, the `push` and
-   `pull` functions, and policy tests with two test users) for you to paste into the SQL editor, or to apply
-   with the Supabase CLI if you prefer.
+   project's own team. Use your own address for the one sign-in test. Do not invite a second person to the
+   dashboard; the second test identity is created as an ordinary test user (see `dev/SYNC-M2.md`). A domain
+   and a mail provider come later and only when approved. Free plans only: no trial, no card.
+6. Do not create tables by hand. The SQL and the exact steps are in `dev/SYNC-M2.md`.
 7. Leave the production data, the GitHub sync, the push key and the nudges exactly as they are.

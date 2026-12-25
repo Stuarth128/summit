@@ -26,6 +26,8 @@ goes there, never here. Before every commit, search the changed files for anythi
   `__PLACEHOLDER__` values when copying.
 - `js/sync-core.js`: the account sync foundation (merge rule, per-account outbox, push/pull engine). It is not
   loaded by `index.html` or cached by `sw.js`, and must stay that way until sign-in exists. Read `dev/SYNC.md`.
+- `supabase/migrations/`: the database side of account sync (tables, lock-down, push and pull functions). Not
+  applied anywhere yet. Read `dev/SYNC-M2.md` before touching it; `bash dev/tests/db/run.sh` tests it locally.
 - `dev/`: development helpers only. `sample-plan.json` is a demo plan with made-up data;
   `widget-preview.html` draws the widget script in a browser; `serve.ps1` is a preview server for Windows.
 

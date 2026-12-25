@@ -214,3 +214,20 @@ test('the foundation never touches the app\'s own storage keys', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '../../sw.js'), 'utf8');
   assert.equal(/sync-core|sync-fake/.test(index + sw), false, 'the installed app does not load it');
 });
+
+/* ---------- M3 integration gate (expected to fail today; see dev/SYNC.md) ----------
+   Two copies of the app open on the same account in one browser (two tabs, or the installed app and Safari) share
+   one storage area. Each LocalStore keeps its own copy in memory and writes the whole state back, so the second
+   writer silently removes the first one's change and its outbox entry. This must pass before the engine is wired
+   into the real app: either every change is a read-modify-write inside one IndexedDB transaction, or one tab is
+   the only writer and the others send their changes to it. */
+test('M3 gate: two open copies sharing storage keep both offline edits and both outbox entries', { todo: 'fails until M3: LocalStore caches and rewrites the whole state' }, () => {
+  const shared = MemoryStorage(), mk = id => Core.LocalStore({ account: 'acct-1-ana', device: id, storage: shared, now: () => T0 });
+  const tab1 = mk('dev-tab'), tab2 = mk('dev-tab');                 /* both opened before either wrote */
+  tab1.set('h:2027-01-06:h-food', 1);
+  tab2.set('j:2027-01-06', { text: 'made-up line' });               /* written from tab 2's stale copy */
+  const fresh = mk('dev-tab');                                       /* the app is closed and opened again */
+  assert.equal(fresh.get('h:2027-01-06:h-food'), 1, 'the first tab\'s edit survived');
+  assert.deepEqual(fresh.get('j:2027-01-06'), { text: 'made-up line' }, 'the second tab\'s edit survived');
+  assert.equal(fresh.outboxSize(), 2, 'both are still waiting to upload');
+});

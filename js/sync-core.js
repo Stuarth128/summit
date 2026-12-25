@@ -12,6 +12,8 @@
   /* how far ahead of the server's clock a record's time may be before the server pulls it back */
   const MAX_SKEW = 5 * 60 * 1000;
   const MAX_KEY = 200, MAX_DEVICE = 64;
+  /* device ids are plain ASCII so that they sort the same in the app and in a database */
+  const DEVICE = /^[A-Za-z0-9._-]{0,64}$/;
 
   /* JSON with object keys in a fixed order, so two equal values always give the same text */
   function canon(v) {
@@ -39,7 +41,7 @@
   function valid(r) {
     return !!r && typeof r.k === 'string' && r.k.length > 0 && r.k.length <= MAX_KEY &&
       typeof r.t === 'number' && isFinite(r.t) && r.t >= 0 && Math.floor(r.t) === r.t &&
-      (r.d === undefined || (typeof r.d === 'string' && r.d.length <= MAX_DEVICE));
+      (r.d === undefined || (typeof r.d === 'string' && DEVICE.test(r.d)));
   }
   const same = (a, b) => a.t === b.t && (a.d || '') === (b.d || '') && canon(a.v) === canon(b.v);
 
@@ -50,7 +52,7 @@
   function LocalStore(opts) {
     const account = String(opts.account), device = String(opts.device), storage = opts.storage, now = opts.now || Date.now;
     if (!account || !device) throw new Error('an account and a device id are required');
-    if (device.length > MAX_DEVICE) throw new Error('device id too long');
+    if (!DEVICE.test(device)) throw new Error('a device id may only use letters, digits, dot, dash and underscore, up to ' + MAX_DEVICE);
     const KEY = (opts.prefix || 'summit.acct.v1.') + account;
     let s = { kv: {}, out: {}, cursor: 0, clock: 0 };
     const raw = storage.getItem(KEY);
