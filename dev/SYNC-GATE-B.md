@@ -267,10 +267,81 @@ for. Nothing needs undoing: a failed sign-in writes nothing.
 Pass for B2: both stages as expected, on the hosted development project, with the owner's own address. That
 still leaves the on-screen sign-in in a browser and on a phone, which is B3.
 
-#### B2 in the owner's own browser (the approved route)
+#### B2 on the owner's Mac, served from loopback only (the preferred route)
 
-Status: **approved in principle; nothing deployed, no infrastructure created, no project setting changed, no
-mail sent.** The page and its build are written and tested locally only.
+Status: **route verified with the simulated page; the real test has not been run.** No real mail, no project
+access or change, nothing published. The mail option above is still undecided, and nothing here can start until
+it is.
+
+**What was verified, as reported by the administrator on the owner's Mac:** the checkout pinned at commit
+`72be94743146855f685229dc530a6da8e2f62cc3` was cloned into a temporary folder and served at
+`http://127.0.0.1:8765`, bound to loopback only. A browser on the Mac loaded `dev/account.html` with all its
+scripts, and a simulated run was completed: a made-up user, a simulated six-digit code, a first restore of zero
+records, sign-out, the pretend service emptied; the tab was closed and the server stopped. That shows a browser
+on the Mac can reach a loopback page there. It involved no real service.
+
+**So B2 needs no public page.** A page served from the Mac to the Mac's own browser is private to that machine:
+no certificate, no warning to click through, nothing on the local network, no tunnel, nothing published. This is
+still not B3: it is an ordinary browser tab on a Mac, not the installed app on the iPhone.
+
+**The build mode for this:** `--local-hosted`. It accepts exactly a page address of `http://127.0.0.1:<port>`
+(not `localhost`, not another interface, no path; ports 1024 to 65535, and not 8765, where the repository's own
+demo data may live) and exactly an `https://<project>.supabase.co` endpoint. The package is the same nine files
+with the same policy and the same safeguards. The adapter is **not** told to accept a plain-http endpoint: that
+switch exists for the automated tests only.
+
+**Steps on the Mac** (only once a mail option is chosen and in place; the owner is at the keyboard for 6 to 9)
+
+1. Administrator: clone the commit named in the handoff into a new temporary folder, as before.
+2. Build, choosing one port and keeping to it:
+
+       node dev/b2/build.js --local-hosted --out ~/summit-b2-package \
+         --endpoint https://<project>.supabase.co \
+         --origin http://127.0.0.1:8791 \
+         --planner-host <the host the planner is served from>
+
+3. Serve only that folder, on loopback only: `bash dev/b2/serve.sh ~/summit-b2-package`. It checks the folder
+   holds exactly the nine files and matches its manifest, then serves it at the package's own port, bound to
+   `127.0.0.1`. Leave that terminal open.
+4. In a second terminal: `bash dev/b2/verify.sh http://127.0.0.1:8791 ~/summit-b2-package` must end with
+   `VERIFIED: the site serves exactly the 9 package files`.
+5. Administrator: `readback2.sql` rows 0 and 0; the mail option in place; the template showing the six-digit
+   code; the owner's exact address added as the one confirmed user.
+6. Owner: open `http://127.0.0.1:8791/` in a browser on the Mac. Check the card: "This address" reads
+   `http://127.0.0.1:8791`; "Talks only to" shows the development project's host; "Planner data visible here"
+   reads `none`; "Codes requested so far" reads `0 of 2`. Anything else: stop.
+7. Owner: paste the publishable key (the administrator supplies it; it is the public one). Type your own
+   address. "Send one code".
+8. Owner: read the code in your own mailbox, on whatever device you like, and type it into the page on the Mac
+   yourself. Do not open a link in the email. Nobody else types, sees or is told the code or the address; they
+   are not put in a chat, a file, a log or a command line. "Sign in and run the checks".
+9. Owner: expect six PASS lines, `CLEAN-UP on this device: VERIFIED`, the session line, and `RESULT: PASS`.
+   "Copy the result". That text is safe to hand over. Close the tab.
+10. Administrator: stop the server with Ctrl-C in its terminal and confirm the page no longer loads. Then the
+    mail rollback above (all eight steps), and delete the temporary folder and `~/summit-b2-package`.
+
+**Things to know**
+
+- **Use one port for the whole test.** The limit of two code requests is kept per address, and a different port
+  is a different address with a fresh count. Changing the port to get more requests defeats the limit; do not.
+- If the tab is closed or reloaded part-way, two small databases of made-up records stay in that browser until
+  the page is opened again at the same address, which removes them first and says so. If the server has already
+  been stopped, start it again and open the page once to let it clean up, or clear the site data for
+  `127.0.0.1` in that browser.
+- The page being reachable only from the Mac is a property of `serve.sh` binding to `127.0.0.1`. Do not serve
+  the folder any other way.
+- Not checked from here: that the hosted project answers a browser on a loopback address the same way it
+  answered the command-line scripts. If the first request fails with "No connection" while the Mac is online,
+  stop and report it; that would be a finding, and it uses one of the two requests.
+
+**If the owner later chooses the magic link instead of a code,** that is a different test with a different
+page: the link has to come back to an address the project allows, and the session arrives in that address.
+Nothing for it has been designed or built, and this page must not be bent to do it.
+
+#### B2 on a separate public HTTPS page (alternative, only if the Mac route is not possible)
+
+Status: **nothing deployed, no infrastructure created.** Kept as a fallback. The page and its build are the
+same; only the address differs.
 
 **Why a page is needed.** The owner types the address and the code themselves, in their own browser, so that
 neither is ever given to anyone or put on a command line. The development page only runs on `localhost`, and
@@ -376,7 +447,11 @@ and stop; do not start again, and do not send test emails from the dashboard ins
     itself no longer exists once the repository is deleted.
 
 **Local test of the page** (made-up address, a code read from the test database, no mail):
-`bash dev/tests/db/b2-page.sh`, which builds the package for localhost, checks it is exactly nine files matching
+`node --test dev/tests/b2-build.test.js` checks which page addresses and endpoints each build mode accepts and
+refuses (6 tests, about 45 combinations), and that `serve.sh` refuses anything but an intact local-hosted
+package. `bash dev/tests/db/b2-page.sh` also builds a local-hosted package, serves it with `serve.sh`, confirms
+it is not reachable on the machine's other address, and opens it in a real browser with every outbound request
+intercepted (11 checks). And it builds the package for localhost, checks it is exactly nine files matching
 its manifest, checks that `verify.sh` passes and catches a changed file, and drives the page in a real browser
 against the local stand-in: 42 checks in five separate browser profiles (where it refuses to run; the whole run;
 the limit of two requests with a failure and a reload; a failure after sign-in; a clean-up that fails and a

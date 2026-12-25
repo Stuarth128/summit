@@ -20,4 +20,12 @@ sed -i '$ d' "$TMPD/site/b2.css"
 B2_PAGE=http://localhost:8771/ B2_OTHER=http://localhost:8772/ B2_API="$API" SUMMIT_TEST_DB="$DB" MOCK_KEY="$KEY" node "$ROOT/dev/tests/ui-b2.js"; RC=$?
 [ "$(psql -X -q -At -d "$DB" -c "select count(*) from public.sync_records where k like 'gateb2:%' and v is not null")" = "1" ] && echo "ok - the database holds exactly the one made-up record" || { echo "FAIL record count"; RC=1; }
 [ "$(psql -X -q -At -d "$DB" -c "select count(*) from auth.sessions")" = "0" ] && echo "ok - no session is left on the service" || { echo "FAIL a session is left"; RC=1; }
+# ---- a --local-hosted package, served by serve.sh on the loopback address only ----
+EP="https://abcdefghijklmnopqrst.supabase.co"; LP=8773
+node "$ROOT/dev/b2/build.js" --local-hosted --out "$TMPD/local" --endpoint "$EP" --origin "http://127.0.0.1:$LP" --planner-host planner.invalid > "$TMPD/build2.out" || { cat "$TMPD/build2.out"; exit 1; }
+bash "$ROOT/dev/b2/serve.sh" "$TMPD/local" > "$TMPD/serve.out" 2>&1 & PIDS="$PIDS $!"; sleep 1.5
+bash "$ROOT/dev/b2/verify.sh" "http://127.0.0.1:$LP" "$TMPD/local" | tail -1
+for ip in $(hostname -I 2>/dev/null); do case "$ip" in 127.*|::1) ;; *) if curl -s -m 3 -o /dev/null "http://$ip:$LP/"; then echo "FAIL the page is reachable on $ip, not only on loopback"; RC=1; else echo "ok - not reachable on this machine's other address, only on loopback"; fi; break;; esac; done
+B2_LOCAL_PORT=$LP B2_LOCAL_ENDPOINT="$EP" node "$ROOT/dev/tests/ui-b2-local.js" | grep -E "FAIL|failed of|STOPPED" || true
+[ "${PIPESTATUS[0]}" = 0 ] || RC=1
 exit $RC
