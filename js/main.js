@@ -32,8 +32,9 @@ let pendingRender = false;
 function typing() { const a = document.activeElement; return a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range'; }
 function render(why) {
   const v = document.getElementById('view'), nav = document.getElementById('nav');
-  if (!Store.hasPlan()) { nav.hidden = true; v.innerHTML = welcome(); return; }
-  nav.hidden = false;
+  const fab = document.getElementById('fab');
+  if (!Store.hasPlan()) { nav.hidden = true; fab.hidden = true; v.innerHTML = welcome(); return; }
+  nav.hidden = false; fab.hidden = false;
   if (why && why !== 'set' && why !== 'nav' && typing()) { pendingRender = true; return; }
   v.innerHTML = (Views[UI.tab] || Views.today)();
   v.dataset.tab = UI.tab;
@@ -415,7 +416,8 @@ setInterval(() => {
 (function start() {
   applyTheme();
   const navBtn = t => `<button data-act="tab" data-tab="${t[0]}" aria-label="${t[1]}">${icon(t[0])}<span>${t[1]}</span></button>`;
-  document.getElementById('nav').innerHTML = '<i class="navglow" aria-hidden="true"></i>' + navBtn(TABS[0]) + navBtn(TABS[1]) + `<button class="fab" data-act="quickAdd" aria-label="Add">${icon('plus')}</button>` + navBtn(TABS[2]) + navBtn(TABS[3]) + navBtn(TABS[4]);
+  document.getElementById('nav').innerHTML = '<i class="navglow" aria-hidden="true"></i>' + TABS.map(navBtn).join('');
+  document.getElementById('fab').innerHTML = icon('plus');
   const h = location.hash.slice(1); if (Views[h]) UI.tab = h;
   UI._day = D.today();
   render('nav'); xpCheck('start'); FX.count(document.getElementById('view'));
