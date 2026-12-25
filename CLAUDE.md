@@ -69,6 +69,7 @@ width (375 by 812) in both light and dark, and watch the console.
     node --test dev/tests/account.test.js  # sign-in, sessions, per-account caches (simulated)
     node --test dev/tests/backup.test.js   # export, wipe, restore, compare (made-up records)
     node dev/tests/ui-account.js           # the development sign-in page (simulated)
+    bash dev/tests/db/b2-page.sh           # the one-off email-code test page (dev/b2), built and run locally
     node dev/tests/ui-regression.js        # the app on the demo plan; needs Playwright and the server above
     node dev/tests/ui-tabs.js              # tab switching
 

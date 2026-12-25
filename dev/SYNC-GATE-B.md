@@ -208,6 +208,100 @@ for. Nothing needs undoing: a failed sign-in writes nothing.
 Pass for B2: both stages as expected, on the hosted development project, with the owner's own address. That
 still leaves the on-screen sign-in in a browser and on a phone, which is B3.
 
+#### B2 in the owner's own browser (the approved route)
+
+Status: **approved in principle; nothing deployed, no infrastructure created, no project setting changed, no
+mail sent.** The page and its build are written and tested locally only.
+
+**Why a page is needed.** The owner types the address and the code themselves, in their own browser, so that
+neither is ever given to anyone or put on a command line. The development page only runs on `localhost`, and
+the cloud computer's browser cannot reach the shell's `localhost` (connection refused on both `localhost` and
+`127.0.0.1`), so there is no private browser path inside this session or that machine. The owner's browser
+needs an HTTPS address it can open.
+
+**What was built:** a B2-only page in `dev/b2/` (`index.html`, `b2.css`, `b2.js`) and `dev/b2/build.js`, which
+assembles a nine-file static package: those three, the four sync files it uses unchanged, a generated
+`config.js`, and a `MANIFEST.txt` of fingerprints. Nothing else. It is not the planner, shares no file with the
+planner's pages, and is not a general development page.
+
+| Property | How |
+| --- | --- |
+| Pinned to the one project | The project address is written into `config.js` and into the page's policy at build time. It is not in this repository. |
+| No secret, key or address in the package | The build refuses a package containing anything shaped like a key. The public key and the email address are typed into the page. |
+| Runs in one place only | It refuses to run unless the address is exactly the one it was built for, refuses inside a frame, and the build refuses the planner's own host. |
+| Cannot touch the planner | Different host, therefore different origin. The page also lists what storage it can see and stops if any of the planner's is visible. |
+| Leaves nothing behind | Session, key, address and code live in the page's memory only. No `localStorage`, no `sessionStorage`, no cookie. Its small database is deleted at the end. A reload forgets everything. |
+| Result is safe to share | Six PASS or FAIL lines, the page address, the project host with its name masked, and what was left on the device (nothing). No address, code, key or token. |
+| No analytics, no third parties | The policy allows this page's own files and the one project address. Nothing else can load or be contacted. |
+
+**The page's policy, as built:** `default-src 'none'; script-src 'self'; style-src 'self'; connect-src <the one
+project address>; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; manifest-src 'none';
+worker-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'none'`.
+No `unsafe-inline`, no wildcard. `manifest-src 'none'` and `worker-src 'none'` are deliberate: this page has no
+manifest and no service worker, so it cannot be installed. Limits of a policy in a meta tag, which is all a
+static host allows: it cannot forbid being framed (the script refuses instead), and it cannot report violations.
+
+**This is not B3.** B2 is one sign-in in an ordinary browser tab on any device, proving the email code path and
+the adapter against the real service. B3 is the installed app on the real iPhone (Home Screen install, storage
+surviving restarts, two copies, offline, delete and reinstall). The B2 page cannot be installed and tests none
+of that. Passing B2 says nothing about B3. If the same organization host is later used for B3, that is a
+separate package, a separate approval, and its own isolation check.
+
+**Deploy (only when approved; each step is the owner's or the administrator's, none is done from this session)**
+
+1. Owner: create a free GitHub organization for this test only. Confirm on the plan page that it is the free
+   plan, with no trial and no payment method requested. If it asks for either, stop.
+2. Owner: in that organization create one **public** repository named `<organization>.github.io`. That name
+   makes its site the root of `https://<organization>.github.io`, a different host from the planner's.
+3. Administrator, on the pinned checkout (the commit named in the handoff):
+
+       node dev/b2/build.js --out ~/summit-b2-package \
+         --endpoint https://<project>.supabase.co \
+         --origin https://<organization>.github.io \
+         --planner-host <the host the planner is served from>
+
+   It prints nine files with fingerprints and stops by itself if the address is on the planner's host, is not
+   https, or if anything shaped like a key is in the package. Keep `MANIFEST.txt`.
+4. Upload exactly those files to the repository's default branch (the web upload works; no computer needs to
+   stay on) and turn on Pages for that branch, root folder.
+
+**Verify before any sign-in**
+
+5. Each served file matches `MANIFEST.txt`, for example
+   `curl -s https://<organization>.github.io/b2.js | sha256sum`, for all nine.
+6. Open the page. "This address" reads `https://<organization>.github.io`. "Talks only to" shows the
+   development project's host. "Planner data visible here" reads `none`. If it shows anything else, stop.
+7. In a browser where the planner is in use, open the page: it must still read `none`.
+8. Open the planner: it works as before and shows nothing new.
+9. Administrator: `readback2.sql` rows 0 and 0; settings unchanged; the email template shows the six-digit
+   code; the owner's address added as a confirmed user (the address the owner's own account there uses).
+
+**The test (owner, in their own browser, on the page)**
+
+10. Paste the publishable key (the administrator supplies it; it is the public one). Continue.
+11. Type the address. "Send one code". One email is sent. Note the time.
+12. Read the code in the mailbox. Do not open a link. Type the code into the page. "Sign in and run the checks".
+13. Expect six PASS lines and `RESULT: PASS`: signed in; one made-up record uploaded; an empty second store
+    restored it; the session renewed; signed out; the signed-out session refused with code 28000.
+14. "Copy the result" and send that text. It holds no address, code, key or token. Close the tab.
+
+If the first code is not used in time, a second request needs a deliberate tick; the mailer allows about two an
+hour. If the page shows FAIL or an error word, copy the result and stop; do not retry beyond the one spare.
+
+**Cleanup and rollback**
+
+15. Administrator: confirm the user has no session; delete the user (the one made-up record goes with it);
+    `readback2.sql` rows 0 and 0.
+16. Owner: delete the repository, then the organization. Confirm `https://<organization>.github.io` no longer
+    serves the page (it can take a few minutes).
+17. Nothing to undo in the planner, this repository, the migrations or the project's settings: none was
+    changed. The browser holds nothing; closing the tab is enough. If the email template was edited in step 9,
+    say so, and leave it showing the code.
+
+**Local test of the page** (made-up address, a code read from the test database, no mail):
+`bash dev/tests/db/b2-page.sh`, which builds the package for localhost and drives it in a real browser against
+the local stand-in: 22 checks.
+
 ### B3. iPhone, installed app (made-up account)
 
 Not started. Nothing below has been built or deployed, and nothing will be without separate permission.

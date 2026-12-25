@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<!-- Nothing loads or connects anywhere except this page's own files and the one project address written in at
+     build time. No inline script or style, no images, no fonts, no frames, no workers, no manifest: this page
+     is not installable and registers no service worker. (A policy in a meta tag cannot forbid being framed;
+     the script refuses to run inside a frame instead.) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src __CONNECT__; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; manifest-src 'none'; worker-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Summit sign-in test (development)</title>
+<link rel="stylesheet" href="b2.css">
+</head>
+<body>
+<main id="app"><p>This page needs JavaScript.</p></main>
+<script src="config.js"></script>
+<script src="sync-core.js"></script>
+<script src="sync-idb.js"></script>
+<script src="sync-account.js"></script>
+<script src="sync-supabase.js"></script>
+<script src="b2.js"></script>
+</body>
+</html>

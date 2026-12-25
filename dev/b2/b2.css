@@ -1,0 +1,14 @@
+body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 20px; background: #0b0b0c; color: #f2f2f2; }
+main { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 0; } p { margin: 0; color: #a0a0ab; }
+.card { border: 1px solid #2c2c33; border-radius: 16px; padding: 16px; background: #131316; display: grid; gap: 10px; }
+.tag { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #fbb315; color: #0b0b0c; font: 800 12px system-ui; letter-spacing: .04em; }
+label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+input { font: inherit; color: inherit; min-height: 46px; padding: 10px 12px; border-radius: 12px; border: 1px solid #3a3a44; background: #1d1d22; }
+input.code { font: 800 26px ui-monospace, monospace; letter-spacing: .3em; text-align: center; }
+button { font: 700 15px system-ui; min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid #3a3a44; background: #1d1d22; color: inherit; cursor: pointer; }
+button.primary { background: #c8ff2e; color: #0b0b0c; border-color: transparent; } button:disabled { opacity: .4; cursor: default; }
+.msg { min-height: 22px; font-weight: 700; } .bad { color: #ff8b84; } .good { color: #53c556; }
+pre { margin: 0; padding: 12px; background: #09090b; border-radius: 12px; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; } dt { color: #a0a0ab; } dd { margin: 0; word-break: break-all; }
+:focus-visible { outline: 2px solid #9cc4ff; outline-offset: 2px; }

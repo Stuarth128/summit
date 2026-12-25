@@ -15,11 +15,14 @@ function sql(script, vars) {
 }
 const asRole = (role, claims, stmt, vars) => sql("begin;\nselect set_config('request.jwt.claims', :'claims', true) \\gset x_\nset local role " + role + ';\n' + stmt + '\ncommit;\n', Object.assign({ claims: JSON.stringify(claims || {}) }, vars));
 const mint = (uid, sid) => 'mock.' + Buffer.from(JSON.stringify({ sub: uid, role: 'authenticated', session_id: sid, exp: Math.floor(Date.now() / 1000) + 3600, jti: crypto.randomUUID() })).toString('base64url');
-const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
+/* a browser on another address may call it, as with the real service */
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
+const send = (res, status, body) => { res.writeHead(status, Object.assign({ 'Content-Type': 'application/json' }, CORS)); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const RPC = { sync_push: "select public.sync_push(:'p'::jsonb -> 'records');", sync_pull: "select public.sync_pull((:'p'::jsonb ->> 'after')::bigint, (:'p'::jsonb ->> 'max_rows')::int);",
   sync_push_inner: "select public.sync_push_inner(:'p'::jsonb -> 'records');", sync_pull_inner: "select public.sync_pull_inner((:'p'::jsonb ->> 'after')::bigint, (:'p'::jsonb ->> 'max_rows')::int);",
   sync_canon: "select to_jsonb(public.sync_canon(:'p'::jsonb -> 'j'));", sync_session_uid: 'select to_jsonb(public.sync_session_uid());' };
 http.createServer((req, res) => {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), body = raw ? JSON.parse(raw) : {}, auth = req.headers.authorization, bearer = auth ? auth.replace(/^Bearer /, '') : null;
     if (req.headers.apikey !== KEY) return send(res, 401, { message: 'Invalid API key' });
