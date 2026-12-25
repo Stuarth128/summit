@@ -19,9 +19,10 @@ table privileges for the API roles, the two functions executable only when signe
 sign-in, of the public API refusing anything, or of two users being kept apart.** None of those has been done on
 the hosted project. The remaining steps are the checklist in `dev/SYNC-M3.md`.
 
-The migration file is now frozen. Any change to the database is a new, later migration file. The first such
-file, which makes a signed-out session stop working at once, and the hosted test results that led to it, are in
-`dev/SYNC-SESSIONS.md`.
+**Both migration files are frozen.** `20261225000000_summit_sync.sql` (`0141886b…e057`, 9,976 bytes) and
+`20261226000000_summit_sync_sessions.sql` (`9e5143e7…5bf2`, 3,699 bytes) are applied to the development project
+and must never be edited; any change is a new, later file. The second makes a signed-out session stop working
+at once. The hosted test results for both, and Gate A passing, are in `dev/SYNC-SESSIONS.md`.
 
 ## What is here
 

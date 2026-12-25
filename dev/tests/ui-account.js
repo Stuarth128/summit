@@ -65,6 +65,18 @@ const URL = 'http://localhost:8765/dev/account.html', ANA = 'ana@example.test', 
   const app1 = await p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => !k.startsWith('summit.dev.')).sort().map(k => [k, localStorage.getItem(k).length])));
   ok('the planner\'s own storage was not touched', app0 === app1);
   ok('no script errors and no blocked inline script', !errs.length && !logs.some(l => /Content Security Policy/.test(l)), errs.concat(logs.filter(l => /Content Security/.test(l))).join(' | '));
+  /* the recovery drill on screen: export, lose the server and the device copy, restore from the file */
+  const [dl] = await Promise.all([p.waitForEvent('download'), click(p, 'Export a backup')]); const saved = await dl.path(), file = JSON.parse(require('fs').readFileSync(saved, 'utf8'));
+  ok('export gives a file with every record and a fingerprint', file.format === 'summit-backup' && file.count === 2 && /^[0-9a-f]{64}$/.test(file.sha256), 'count ' + file.count);
+  await click(p, 'Empty the pretend service'); await signIn(p, ANA);
+  ok('after the service and the device are emptied the account holds nothing', (await records(p)).length === 0);
+  const bent = JSON.parse(JSON.stringify(file)); bent.kv[Object.keys(bent.kv)[0]][0] += 1; require('fs').writeFileSync(saved + '.bent.json', JSON.stringify(bent));
+  await p.setInputFiles('#restore', saved + '.bent.json'); await idle(p);
+  ok('an altered file is refused and nothing is restored', /changed since it was made/.test(await p.textContent('#msg')) && (await records(p)).length === 0, await p.textContent('#msg'));
+  await p.setInputFiles('#restore', saved); await idle(p);
+  ok('restoring the real file brings back exactly the same records', /Restored 2 of 2\. The account matches the file exactly\./.test(await p.textContent('#msg')) && JSON.stringify(await records(p)) === JSON.stringify(latest) && /2 records · 0 waiting/.test(await p.textContent('#status')), await p.textContent('#msg'));
+  await click(p, 'Sign out'); await p.waitForTimeout(5200); await signIn(p, ANA);
+  ok('and a fresh sign-in gets them from the service', JSON.stringify(await records(p)) === JSON.stringify(latest));
   await click(p, 'Empty the pretend service');
   console.log(R.join('\n')); console.log(R.filter(x => x.startsWith('FAIL')).length + ' failed of ' + R.length); await b.close();
   if (R.some(x => x.startsWith('FAIL'))) process.exit(1);

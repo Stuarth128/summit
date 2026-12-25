@@ -80,9 +80,8 @@ migration is frozen and untouched.
 
 **Limits, stated plainly**
 
-- **Proven locally and in a simulation, not on the hosted project.** The local stand-in for the platform's
-  session table was written from the documentation. Whether the hosted project behaves the same is exactly what
-  the steps in section 4 establish.
+- When this section was written it was proven locally and in a simulation only. The hosted project has since
+  confirmed it: see section 5.
 - It protects **only the two sync functions**. Any other part of the project that accepts the same token (other
   tables, storage, other functions, if added later) would still accept a signed-out token until it expires,
   unless it makes the same check.
@@ -90,7 +89,8 @@ migration is frozen and untouched.
   the session) ends it.
 - If the platform ever changed the claim name or the table, the functions would refuse everyone (fail closed)
   rather than let anyone in. The readback and the scripts would show it.
-- Until the second migration is applied, the first run's finding stands: up to an hour of access after sign-out.
+- Before the second migration was applied, a signed-out token worked for up to an hour (section 1). Any project
+  that has only the first migration still behaves that way.
 
 ## 3. The check scripts now look for a genuine refusal, with either kind of key
 
@@ -140,14 +140,47 @@ Do them in order and send back each output as text. No keys, passwords or tokens
 To undo the second migration only:
 `drop function public.sync_push(jsonb), public.sync_pull(bigint, int), public.sync_session_uid(); alter function public.sync_push_inner(jsonb) rename to sync_push; alter function public.sync_pull_inner(bigint, int) rename to sync_pull; grant execute on function public.sync_push(jsonb), public.sync_pull(bigint, int) to authenticated;`
 
-## 5. Acceptance gates
+## 5. Hosted results after the second migration: Gate A passed
 
-**Gate A: hosted lock-down, isolation and revocation (made-up users only).** Passed when steps 1 to 8 above are
+Done by the administrator on the development project with the scripts exactly as at commit `53d08c1`, no code
+changes. No real email, no real records, no pause or restore, no production connection, no paid tool.
+
+| Step | Result as reported |
+| --- | --- |
+| Probe (`sessions-probe.sql`) | `{"owner":"postgres","sessions_pk":"id","jwt_function":true,"session_rows":0,"uid_function":true,"owner_can_read":true,"sessions_columns":3,"api_roles_can_read":false,"first_migration_functions":["sync_canon","sync_compare","sync_pull","sync_push"]}` |
+| Fingerprints | First migration unchanged. Second: `9e5143e797f79c549ea4fb6b18405fd52820e5bb9b48b59f19975690251b5bf2`, 3,699 bytes; the SQL editor's contents copied back matched exactly. |
+| Apply | Once. Success, no rows returned. |
+| Readback (`readback2.sql`), before the tests and again after clean-up | Both exactly: `{"rows":{"sync_records":0,"sync_accounts":0},"policies":0,"functions":["sync_canon","sync_compare","sync_pull","sync_pull_inner","sync_push","sync_push_inner","sync_session_uid"],"migration":"20261226000000","tables_rls":{"sync_records":true,"sync_accounts":true},"api_executable":["sync_pull:authenticated","sync_push:authenticated"],"api_table_grants":0,"definer_with_path":5}` |
+| `anon-check.js`, legacy key | Exit 0. 13 passed: key accepted (200); 11 anonymous attempts refused by the database (401, code 42501); a made-up token rejected separately (401, PGRST301). |
+| `anon-check.js`, publishable key | Exit 0. The same 13. |
+| Test users | Two new made-up accounts, auto-confirmed, no mail sent. |
+| `isolation-check.js`, legacy key | Exit 0. 24 passed: isolation 8, direct 10, revocation 5, malformed 1. No failure, nothing inconclusive. |
+| `isolation-check.js`, publishable key | Exit 0. The same 24. |
+| ... direct access when signed in | Tables and the inner functions refused by the database (403, code 42501). |
+| ... revocation | A renewed token worked (200). After sign-out, both the old and the current token of that session could neither read nor write, at once (403, code 28000). The same user's other session still worked, and nothing was written by the refused calls. |
+| Clean-up | Both users deleted; the dashboard shows no users; readback rows 0 and 0; disposable credentials discarded. |
+
+Total: 74 checks passed across the four runs (two key kinds times 13 plus 24).
+
+What this establishes on the real development backend: with either kind of public key, an unsigned caller is
+refused by the database itself; two signed-in users cannot read or change each other's records by any route
+tried; signed-in users cannot reach the tables or the inner functions directly; and a signed-out session is
+refused by the two sync functions immediately, while the user's other sessions carry on. The limits in section 2
+still hold. Sign-in by email code has still never been exercised: these runs signed test users in by password.
+
+**Both migration files are now frozen.** They are applied to the development project and must never be edited.
+Any further database change is a new, later file.
+
+## 6. Acceptance gates
+
+**Gate A: hosted lock-down, isolation and revocation (made-up users only). PASSED** (section 5), with both kinds
+of key. Its definition, for the record: passed when steps 1 to 8 above are
 reported with: the probe as required; readback as expected; `anonymous-lock-down`, `isolation`, `direct` and
 `revocation` all `PASS` with at least one kind of key, and with the publishable key before legacy keys are
 retired.
 
-**Gate B: real email, backup and recovery. Separate, and not started.** Nothing real goes into any project until
+**Gate B: real email, backup and recovery. Separate, and not started.** The plan, the local recovery harness and
+the checklists are in `dev/SYNC-GATE-B.md`. In short: Nothing real goes into any project until
 all of these are done and written down:
 
 1. One email code to the owner's own address through `dev/account.html` in hosted mode: request, sign in, one

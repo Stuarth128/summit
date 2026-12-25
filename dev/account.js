@@ -43,6 +43,18 @@
     sync: () => run(sync),
     check: () => run(async () => { const d = new Date().toISOString().slice(0, 10), s = account.open().store; await s.set('h:' + d + ':h-demo', (await s.get('h:' + d + ':h-demo')) ? null : 1); say(''); }),
     note: text => run(async () => { await account.open().store.set('j:' + new Date().toISOString().slice(0, 10), { text: String(text || 'A made-up line').slice(0, 500) }); say(''); }),
+    /* an independent copy of the account as a file, and bringing one back; see dev/SYNC-GATE-B.md */
+    exportFile: () => run(async () => {
+      const file = await SyncBackup.make(account.open().store), a = el('a', { download: 'summit-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' })); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      say('Backup made: ' + file.count + (file.count === 1 ? ' record' : ' records') + ', fingerprint ' + file.sha256.slice(0, 12) + '.');
+    }),
+    restoreFile: input => run(async () => {
+      const f = input.files && input.files[0]; if (!f) return; let file = null; try { file = JSON.parse(await f.text()); } catch (e) { file = null; }
+      const store = account.open().store, empty = (await store.status()).records === 0, r = await SyncBackup.restore(store, file, { exact: empty });
+      await sync(); const now = await SyncBackup.fingerprint(await SyncBackup.recordsOf(store));
+      say('Restored ' + r.imported + ' of ' + r.count + (r.kept ? ' (' + r.kept + ' were already here or newer)' : '') + '. ' + (now === r.sha256 ? 'The account matches the file exactly.' : 'The account also holds newer records than the file.'));
+    }),
     out: discard => run(async () => { await account.signOut({ discardPending: !!discard }); ui.sent = false; ui.email = ''; say('Signed out. This device no longer holds that account\'s records.'); }),
     offline: () => run(async () => { fake.online = !fake.online; say(fake.online ? 'Back online.' : 'Offline (simulated).'); }),
     revoke: () => run(async () => { fake.revokeAll(account.state.user.email); localStorage.setItem(K_BACKEND, JSON.stringify(fake.dump())); say('The pretend service ended this session. Sync to see what happens.'); }),
@@ -78,6 +90,7 @@
         el('p', { id: 'status', textContent: s.records + ' records · ' + s.pending + ' waiting to upload · ' + (eng.status === 'error' ? 'last sync failed: ' + eng.error : eng.last ? 'synced' : 'not synced yet') }),
         el('div', { className: 'row' }, [btn('Sync now', act.sync, 'primary'), btn('Made-up check-in', act.check)]),
         el('label', {}, ['Journal line', note]), el('div', { className: 'row' }, [btn('Save line', () => act.note(note.value))]),
+        (() => { const pick = el('input', { type: 'file', id: 'restore', accept: 'application/json,.json', onchange: e => act.restoreFile(e.target) }); pick.setAttribute('aria-label', 'Backup file to restore'); return el('div', { className: 'row' }, [btn('Export a backup', act.exportFile), el('label', {}, ['Restore from a backup file', pick])]); })(),
         el('div', { className: 'row' }, [btn('Sign out', () => act.out(false)), btn('Sign out and discard unsent', () => act.out(true), 'danger')]),
         el('ul', { id: 'records' }, ui.records.map(r => el('li', { textContent: r })))]));
     }

@@ -263,9 +263,15 @@ test('bringing existing records into an account is safe to repeat and never repl
   assert.equal(await xp(b.store), 5 + 10, 'one check-in and the half task');
 });
 
+test('the two applied migration files are frozen: their fingerprints have not changed', () => {
+  const sha = f => require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../../supabase/migrations', f))).digest('hex');
+  assert.equal(sha('20261225000000_summit_sync.sql'), '0141886b8c1b093834d24687b46bc3c2e8a1ef166f7712ec47bf41b910e8e057');
+  assert.equal(sha('20261226000000_summit_sync_sessions.sql'), '9e5143e797f79c549ea4fb6b18405fd52820e5bb9b48b59f19975690251b5bf2');
+});
+
 test('the foundation is not part of the installed app', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '../../sw.js'), 'utf8');
-  assert.equal(/sync-core|sync-idb|sync-fake/.test(index + sw), false, 'the installed app does not load it');
+  assert.equal(/sync-core|sync-idb|sync-fake|sync-account|sync-supabase|sync-backup/.test(index + sw), false, 'the installed app does not load it');
   const src = fs.readFileSync(path.join(__dirname, '../../js/sync-core.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../../js/sync-idb.js'), 'utf8');
   assert.equal(/localStorage|summit\.kv|summit\.sync'|fetch\(|supabase/i.test(src), false, 'no use of the app\'s storage, no network, no provider');
 });

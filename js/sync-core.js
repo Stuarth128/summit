@@ -148,9 +148,20 @@
     /* the shape the app's Store uses: key -> [time, value], deletions included */
     const snapshot = () => db.tx('r', async t => { const o = {}; (await t.all('rec')).forEach(e => { o[e[0]] = [e[1][0], e[1][1]]; }); return o; });
     const digest = () => db.tx('r', async t => canon((await t.all('rec')).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(e => [e[0], e[1][0], e[1][2] || '', e[1][1]])));
+    /* The whole local state as plain data, and putting such a copy back exactly, each in one transaction.
+       Used to return to where things were when a restore does not check out. */
+    const dumpState = () => db.tx('r', async t => ({ rec: await t.all('rec'), out: (await t.all('out')).map(e => e[0]), cursor: await meta(t, 'cursor'), clock: await meta(t, 'clock') }));
+    function restoreState(st) {
+      return db.tx('rw', async t => {
+        for (const e of await t.all('rec')) t.del('rec', e[0]);
+        for (const e of await t.all('out')) t.del('out', e[0]);
+        (st.rec || []).forEach(e => t.put('rec', e[0], e[1])); (st.out || []).forEach(k => t.put('out', k, 1));
+        t.put('meta', 'cursor', st.cursor || 0); t.put('meta', 'clock', st.clock || 0);
+      });
+    }
     /* what a screen needs to show the state of sync */
     const status = () => db.tx('r', async t => ({ records: (await t.all('rec')).length, pending: (await t.all('out')).length, cursor: await meta(t, 'cursor') }));
-    return { account, device, set, del: k => set(k, null), seed, importRecords, get, record, pending, ack, merge, snapshot, digest, status,
+    return { account, device, set, del: k => set(k, null), seed, importRecords, get, record, pending, ack, merge, snapshot, digest, status, dumpState, restoreState,
       cursor: () => status().then(s => s.cursor), size: () => status().then(s => s.records), outboxSize: () => status().then(s => s.pending),
       wipe: () => db.destroy(), onChange: fn => (db.onChange ? db.onChange(fn) : null) };
   }
