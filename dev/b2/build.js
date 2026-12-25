@@ -31,11 +31,13 @@ copy('dev/b2/b2.js', 'b2.js'); copy('dev/b2/b2.css', 'b2.css');
 for (const f of ['sync-core.js', 'sync-idb.js', 'sync-account.js', 'sync-supabase.js']) copy('js/' + f, f);
 fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace('__CONNECT__', endpoint));
 fs.writeFileSync(path.join(out, 'config.js'), '/* written by dev/b2/build.js; holds no key and no secret */\nwindow.B2_CONFIG = ' + JSON.stringify({ endpoint, origin, plannerHost, commit, local: local || undefined }) + ';\n');
-fs.writeFileSync(path.join(out, '.nojekyll'), '');
+/* exactly these eight files, plus MANIFEST.txt itself: nine in all, and nothing else */
+const EXPECT = ['b2.css', 'b2.js', 'config.js', 'index.html', 'sync-account.js', 'sync-core.js', 'sync-idb.js', 'sync-supabase.js'];
 const files = fs.readdirSync(out).filter(f => f !== 'MANIFEST.txt').sort();
+if (JSON.stringify(files) !== JSON.stringify(EXPECT)) stop('the package does not hold exactly the expected files: ' + files.join(', '));
 const lines = files.map(f => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, f))).digest('hex') + '  ' + f);
 fs.writeFileSync(path.join(out, 'MANIFEST.txt'), 'Summit Gate B2 browser test, built from ' + commit + '\n' + lines.join('\n') + '\n');
 const all = files.map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
 /* a last look for anything shaped like a real key: a long token after either prefix, or a JWT */
 if (/sb_(secret|publishable)_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/.test(all)) stop('the package appears to contain a key. Nothing should.');
-console.log('Built ' + files.length + ' files in ' + out + '\n' + lines.join('\n') + '\nThe page will run only at ' + origin + ' and connect only to ' + e.host.replace(/^[a-z0-9]+/, '<project>') + '.');
+console.log('Built ' + (files.length + 1) + ' files in ' + out + ' (' + files.length + ' listed below, plus MANIFEST.txt)' + '\n' + lines.join('\n') + '\nThe page will run only at ' + origin + ' and connect only to ' + e.host.replace(/^[a-z0-9]+/, '<project>') + '.');

@@ -153,8 +153,66 @@ the users signed in by password, not by email code.
 
 ### B2. One email code to the owner's own address
 
-Status: **not started. No real mail has been sent.** It needs its own approval. A script for it is written,
-`dev/hosted/otp-check.js`, and has passed only against the local stand-in with a made-up address.
+Status: **blocked on a mail decision. No real mail has been sent, no user created, no setting changed.** Approved
+in principle. A command-line script (`dev/hosted/otp-check.js`) and a browser page (`dev/b2/`) are written and
+have passed only against the local stand-in with a made-up address.
+
+#### What the real project showed, and the decision it forces
+
+Reported by the administrator from the development project's dashboard; nothing was changed:
+
+- Users: none.
+- The "Magic link or OTP" email template is the default and contains **only a link** (`ConfirmationURL`). It
+  does not show the six-digit code.
+- **Editing the template is disabled on this free project.** The dashboard offers three ways to unlock it: the
+  paid plan, a custom SMTP server, or a send-email hook. This is a platform restriction on new free projects
+  (changelog entry 46599, "changes to email template customisation on free tier").
+
+So with the built-in mailer, the email the owner would receive has no code in it, and sign-in by code cannot
+be tested. Three ways forward. **The owner has not chosen; nothing below has been done.**
+
+| Option | What it is | What it would and would not prove | Cost and risk |
+| --- | --- | --- | --- |
+| 1. Free Resend as custom SMTP, same-inbox preflight | A free Resend account, its test sender, a send-only key typed privately into the development project's SMTP settings; the template can then be edited to show the code. | Would prove the code path end to end for the owner's own inbox. **It is an unverified preflight**: Resend's own guide for this setup requires a verified domain, and its test sender delivers only to the Resend account's own address. It would not show that mail can reach anyone else, and is not a production mail route. | Free if it works as hoped. **Stop at once if a verified domain is required**: no domain purchase, no trial, no billing, no other provider. A new third-party account and one more secret to remove afterwards. |
+| 2. Use the default magic link instead | Request the email as it is and follow the link. | Would prove that the built-in mailer delivers and that a session is issued. **It would not prove the code path the app is built around.** The link opens a browser, not an installed app, which is why the design uses a code; and the link hands the session back in the page address, which this project has so far never allowed. | Free, no new account. Needs new page code to receive the link and a redirect address allowed in the project. Tests something the app will not use. |
+| 3. Pause B2 | Leave sign-in by code unproven on the real service until a mail route is decided (already an open decision in B6). | Nothing new. B1 and Gate A stand. | None. B3 can still be planned; anything needing a real sign-in waits. |
+
+Recommendation: option 1 as a strictly bounded preflight, with option 3 as the immediate fallback the moment it
+asks for a domain, money or a trial. Option 2 is not a substitute for B2, because it exercises a different
+sign-in from the one the app will ship.
+
+**Rules for option 1, if chosen**
+
+- The Resend account is the owner's own, on the free plan, with no payment method. If sign-up asks for one, stop.
+- The key is created as **sending access only**, named for this test, and is typed by the owner or the
+  administrator directly into the development project's SMTP settings. It is never put in code, a file, a chat,
+  a command line or a log, and this session never sees it.
+- No personal mailbox password or app password is used for SMTP, ever.
+- The sender is Resend's test sender; the only recipient is the exact address of the Resend account, which must
+  also be the address added as the project's one user.
+- If the dashboard or Resend says a verified domain is needed, or a send is refused for that reason: stop, roll
+  back (below), and record B2 as paused.
+- **Accepted is not delivered.** The page and the project can report that a request was accepted while no email
+  arrives. Evidence of delivery is the owner seeing the message in that exact inbox, plus Resend's own log for
+  that message showing it delivered. Both are recorded, separately from the page's result.
+- At most two requests in total, including any that fail. The page enforces this; the administrator does not
+  send test emails from the dashboard on top of them.
+
+**Rollback for option 1, exact and complete** (do it whether the test passed, failed or was abandoned)
+
+1. Project, Authentication, email settings: switch custom SMTP **off** and save. Confirm the page shows the
+   built-in mailer in use again.
+2. Project, email templates: reset the "Magic link or OTP" template to its default. Confirm it reads as it did
+   before (link only, editing disabled).
+3. Project, Authentication rate limits: restore any value that was changed for the test to what it was
+   (write the original values down before changing anything).
+4. Confirm unchanged: email sign-in on, public sign-up off, anonymous sign-up off, confirm email on, access
+   token lifetime 3,600 seconds, reuse detection on.
+5. Delete the one user; `dev/hosted/readback2.sql` must show rows 0 and 0, everything else as recorded.
+6. Resend: delete the API key made for the test. Confirm it no longer appears. Deleting the Resend account as
+   well is the owner's choice.
+7. Take down the test page (steps below) if one was published.
+8. Report: each step done, with the settings as read back. Never the key, the address or a code.
 
 This is the first use of the app's adapter for sign-in by code against the real service (everything hosted so
 far signed test users in by password), and the first real email. The owner's address is personal data: it goes
@@ -165,8 +223,9 @@ prints or stores it, the code, or any token.
 
 1. `dev/hosted/readback2.sql`: rows 0 and 0, the rest as recorded.
 2. Authentication settings unchanged: email sign-in on, public sign-up off, anonymous sign-up off.
-3. Open the email template used for sign-in by code or link and confirm it shows the six-digit code
-   (`{{ .Token }}`). If it shows only a link, add the code to the template and say so in the report.
+3. The email template must show the six-digit code (`{{ .Token }}`). On this free project it shows only a link
+   and cannot be edited with the built-in mailer; see "What the real project showed" above. Do not go further
+   until the owner has chosen an option and, for option 1, the template has been edited to show the code.
 4. Add the owner's address as a user in Authentication, Users, confirmed. Because the built-in mailer is
    limited and may only deliver to the project's own team, use the address the owner's Supabase account itself
    uses. Do not invite anyone to the dashboard.
@@ -219,10 +278,12 @@ the cloud computer's browser cannot reach the shell's `localhost` (connection re
 `127.0.0.1`), so there is no private browser path inside this session or that machine. The owner's browser
 needs an HTTPS address it can open.
 
-**What was built:** a B2-only page in `dev/b2/` (`index.html`, `b2.css`, `b2.js`) and `dev/b2/build.js`, which
-assembles a nine-file static package: those three, the four sync files it uses unchanged, a generated
-`config.js`, and a `MANIFEST.txt` of fingerprints. Nothing else. It is not the planner, shares no file with the
-planner's pages, and is not a general development page.
+**What was built:** a B2-only page in `dev/b2/` (`index.html`, `b2.css`, `b2.js`), `dev/b2/build.js`, which
+assembles the static package, and `dev/b2/verify.sh`, which checks what a site actually serves. The package is
+**exactly nine files**: `index.html`, `b2.css`, `b2.js`, the four sync files it uses unchanged
+(`sync-core.js`, `sync-idb.js`, `sync-account.js`, `sync-supabase.js`), a generated `config.js`, and
+`MANIFEST.txt`, which lists the fingerprints of the other eight. The build stops if the folder holds anything
+else. It is not the planner, shares no file with the planner's pages, and is not a general development page.
 
 | Property | How |
 | --- | --- |
@@ -230,9 +291,17 @@ planner's pages, and is not a general development page.
 | No secret, key or address in the package | The build refuses a package containing anything shaped like a key. The public key and the email address are typed into the page. |
 | Runs in one place only | It refuses to run unless the address is exactly the one it was built for, refuses inside a frame, and the build refuses the planner's own host. |
 | Cannot touch the planner | Different host, therefore different origin. The page also lists what storage it can see and stops if any of the planner's is visible. |
-| Leaves nothing behind | Session, key, address and code live in the page's memory only. No `localStorage`, no `sessionStorage`, no cookie. Its small database is deleted at the end. A reload forgets everything. |
-| Result is safe to share | Six PASS or FAIL lines, the page address, the project host with its name masked, and what was left on the device (nothing). No address, code, key or token. |
+| At most two code requests, ever | Each request is counted before it is sent, so one that fails still counts. The count is kept in the page's storage (`summit-b2.sends`, times only), so a reload does not reset it; a damaged count is treated as "all used". The second request needs a deliberate tick and must go to the same address. There is no third, and nothing is ever re-sent automatically. |
+| What is kept, said honestly | The session, key, address and code are in the page's memory only. During a run, a few made-up records are in two databases with fixed names. **A reload or a closed tab part-way leaves those databases on the device** until the page is opened again, which removes them first and says so. The send counter stays by design. |
+| Clean-up is checked, not assumed | At the end the page deletes its databases and then looks: each deletion's actual outcome, any database still present, storage keys other than the counter, session storage, cookies. If any of that cannot be confirmed, the result is not a pass. If it cannot be confirmed on opening, the page blocks itself. |
+| A failure part-way stops safely | If anything breaks after sign-in, the run is recorded as failed, the page still signs out, asks the project whether the session is now refused, cleans up, and says not to start again. |
+| Result is safe to share | The page address, the project host with its name masked, each request's outcome, the six checks, a separate clean-up line, a separate session line, and one verdict. No address, code, key or token. |
 | No analytics, no third parties | The policy allows this page's own files and the one project address. Nothing else can load or be contacted. |
+
+**The verdict** is `PASS` only if all six checks passed **and** the clean-up was verified. Six passes with an
+unverified clean-up is `INCOMPLETE`. Anything else is `FAIL`. Separately, the result always says that the
+administrator must confirm in the dashboard that the user has no session: the page can show that its own
+session was refused, not that no other exists.
 
 **The page's policy, as built:** `default-src 'none'; script-src 'self'; style-src 'self'; connect-src <the one
 project address>; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; manifest-src 'none';
@@ -253,54 +322,65 @@ separate package, a separate approval, and its own isolation check.
    plan, with no trial and no payment method requested. If it asks for either, stop.
 2. Owner: in that organization create one **public** repository named `<organization>.github.io`. That name
    makes its site the root of `https://<organization>.github.io`, a different host from the planner's.
-3. Administrator, on the pinned checkout (the commit named in the handoff):
+3. Administrator, on the pinned checkout (the commit named in the handoff), and only after the mail option is
+   chosen and in place:
 
        node dev/b2/build.js --out ~/summit-b2-package \
          --endpoint https://<project>.supabase.co \
          --origin https://<organization>.github.io \
          --planner-host <the host the planner is served from>
 
-   It prints nine files with fingerprints and stops by itself if the address is on the planner's host, is not
-   https, or if anything shaped like a key is in the package. Keep `MANIFEST.txt`.
-4. Upload exactly those files to the repository's default branch (the web upload works; no computer needs to
-   stay on) and turn on Pages for that branch, root folder.
+   It writes nine files (eight listed with fingerprints, plus `MANIFEST.txt`) and stops by itself if the address
+   is on the planner's host, is not https, if the folder holds anything else, or if anything shaped like a key
+   is in the package. Keep the folder.
+4. Upload exactly those nine files to the repository's default branch (the web upload works; no computer needs
+   to stay on) and turn on Pages for that branch, root folder. Add nothing else: no README, no licence file.
 
 **Verify before any sign-in**
 
-5. Each served file matches `MANIFEST.txt`, for example
-   `curl -s https://<organization>.github.io/b2.js | sha256sum`, for all nine.
+5. `bash dev/b2/verify.sh https://<organization>.github.io ~/summit-b2-package` must end with
+   `VERIFIED: the site serves exactly the 9 package files`. It compares all eight listed files and the manifest
+   byte for byte, and checks that no service worker, web manifest or planner file is served. Any `DIFF`: stop.
 6. Open the page. "This address" reads `https://<organization>.github.io`. "Talks only to" shows the
-   development project's host. "Planner data visible here" reads `none`. If it shows anything else, stop.
+   development project's host. "Planner data visible here" reads `none`. "Codes requested so far" reads
+   `0 of 2`. If it shows anything else, stop.
 7. In a browser where the planner is in use, open the page: it must still read `none`.
 8. Open the planner: it works as before and shows nothing new.
-9. Administrator: `readback2.sql` rows 0 and 0; settings unchanged; the email template shows the six-digit
-   code; the owner's address added as a confirmed user (the address the owner's own account there uses).
+9. Administrator: `readback2.sql` rows 0 and 0; the mail option in place and the template showing the
+   six-digit code; the owner's exact address added as the one confirmed user.
 
 **The test (owner, in their own browser, on the page)**
 
 10. Paste the publishable key (the administrator supplies it; it is the public one). Continue.
-11. Type the address. "Send one code". One email is sent. Note the time.
-12. Read the code in the mailbox. Do not open a link. Type the code into the page. "Sign in and run the checks".
-13. Expect six PASS lines and `RESULT: PASS`: signed in; one made-up record uploaded; an empty second store
-    restored it; the session renewed; signed out; the signed-out session refused with code 28000.
-14. "Copy the result" and send that text. It holds no address, code, key or token. Close the tab.
+11. Type the address. "Send one code". The page says the project accepted the request, which is not proof of
+    delivery. Note the time.
+12. Look in that exact mailbox. Note whether a message arrived, when, from which sender, and whether it shows a
+    six-digit code, a link, or both. Do not open a link. Type the code into the page. "Sign in and run the checks".
+13. Expect six PASS lines, `CLEAN-UP on this device: VERIFIED`, the session line saying the project refused the
+    old session, and `RESULT: PASS`.
+14. "Copy the result" and send that text, with the delivery notes from step 12. Close the tab.
 
-If the first code is not used in time, a second request needs a deliberate tick; the mailer allows about two an
-hour. If the page shows FAIL or an error word, copy the result and stop; do not retry beyond the one spare.
+If no message arrives, or the code is not used in time: one more request is possible, by ticking the box, to
+the same address. There is no third. If the page shows `FAIL`, `INCOMPLETE` or an error word, copy the result
+and stop; do not start again, and do not send test emails from the dashboard instead.
 
 **Cleanup and rollback**
 
-15. Administrator: confirm the user has no session; delete the user (the one made-up record goes with it);
-    `readback2.sql` rows 0 and 0.
+15. Administrator: confirm the user has no session; then the mail rollback above, all eight steps, which
+    includes deleting the user and the readback.
 16. Owner: delete the repository, then the organization. Confirm `https://<organization>.github.io` no longer
     serves the page (it can take a few minutes).
-17. Nothing to undo in the planner, this repository, the migrations or the project's settings: none was
-    changed. The browser holds nothing; closing the tab is enough. If the email template was edited in step 9,
-    say so, and leave it showing the code.
+17. Nothing to undo in the planner, this repository or the migrations: none was changed. The project's mail
+    settings and template are put back by the mail rollback. In the browser, the page has deleted and checked
+    its own databases; the send counter remains at that address until the site data is cleared, and the address
+    itself no longer exists once the repository is deleted.
 
 **Local test of the page** (made-up address, a code read from the test database, no mail):
-`bash dev/tests/db/b2-page.sh`, which builds the package for localhost and drives it in a real browser against
-the local stand-in: 22 checks.
+`bash dev/tests/db/b2-page.sh`, which builds the package for localhost, checks it is exactly nine files matching
+its manifest, checks that `verify.sh` passes and catches a changed file, and drives the page in a real browser
+against the local stand-in: 42 checks in five separate browser profiles (where it refuses to run; the whole run;
+the limit of two requests with a failure and a reload; a failure after sign-in; a clean-up that fails and a
+later visit that finds what was left).
 
 ### B3. iPhone, installed app (made-up account)
 

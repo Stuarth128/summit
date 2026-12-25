@@ -45,7 +45,7 @@ const plain = e => (e && e.code ? e.code : 'error');          /* a code word onl
   /* a second, empty device. A code works once, so it uses the same session, as a second open copy of the app would */
   const fresh = Core.AccountStore({ account: a.state.user.id, device: 'dev-b2-fresh', db: MemoryDb() });
   const eng = Core.Engine({ store: fresh, transport: a.transport, token: null }); await eng.sync();
-  check('an empty device on the same session restores the record', !!(await fresh.get(k)) && (await fresh.size()) === had + 1, (await fresh.size()) + ' record(s)');
+  check('an empty device on the same session restores the record', !!(await fresh.get(k)) && (await fresh.digest()) === (await store.digest()), (await fresh.size()) + ' record(s), identical to the first device');
   let renewed = null; try { renewed = await a.token(true); } catch (e) { err = e; }
   check('the session renews, and the renewed token works', !!renewed && renewed !== token && (await provider.pull(renewed, 0, 1).then(() => true, () => false)), err ? plain(err) : 'a new access token');
   await a.signOut({ keepLocal: true });

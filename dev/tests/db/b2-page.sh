@@ -13,7 +13,10 @@ API="http://127.0.0.1:$(awk '{print $2}' "$TMPD/port")"
 node "$ROOT/dev/b2/build.js" --local-test --out "$TMPD/site" --endpoint "$API" --origin http://localhost:8771 --planner-host planner.invalid > "$TMPD/build.out" || { cat "$TMPD/build.out"; exit 1; }
 python3 -m http.server --directory "$TMPD/site" 8771 >/dev/null 2>&1 & PIDS="$PIDS $!"
 python3 -m http.server --directory "$TMPD/site" 8772 >/dev/null 2>&1 & PIDS="$PIDS $!"; sleep 1
-echo "package: $(ls "$TMPD/site" | tr '\n' ' ')"
+[ "$(ls -A "$TMPD/site" | wc -l)" = 9 ] && ( cd "$TMPD/site" && tail -n +2 MANIFEST.txt | sha256sum -c --quiet ) && echo "ok - the package is exactly 9 files and matches its manifest" || { echo "FAIL package contents"; exit 1; }
+bash "$ROOT/dev/b2/verify.sh" http://localhost:8771 "$TMPD/site" | tail -1
+echo "tampered" >> "$TMPD/site/b2.css"; bash "$ROOT/dev/b2/verify.sh" http://localhost:8771 "$TMPD/site" >/dev/null && { echo "FAIL the served-files check missed a changed file"; exit 1; } || echo "ok - the served-files check catches a changed file"
+sed -i '$ d' "$TMPD/site/b2.css"
 B2_PAGE=http://localhost:8771/ B2_OTHER=http://localhost:8772/ B2_API="$API" SUMMIT_TEST_DB="$DB" MOCK_KEY="$KEY" node "$ROOT/dev/tests/ui-b2.js"; RC=$?
 [ "$(psql -X -q -At -d "$DB" -c "select count(*) from public.sync_records where k like 'gateb2:%' and v is not null")" = "1" ] && echo "ok - the database holds exactly the one made-up record" || { echo "FAIL record count"; RC=1; }
 [ "$(psql -X -q -At -d "$DB" -c "select count(*) from auth.sessions")" = "0" ] && echo "ok - no session is left on the service" || { echo "FAIL a session is left"; RC=1; }
