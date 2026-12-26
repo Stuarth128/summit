@@ -15,7 +15,7 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 | Backup and restore module | Done, local | 7 drill tests | `dev/SYNC-GATE-B.md` |
 | Gate B1: recovery on hosted, made-up records | **Passed on hosted**, one run, publishable key | 36 of 36 at `2bf54f6` | `dev/SYNC-GATE-B.md` |
 | Gate B2: one real email code to the owner | **Passed on hosted**, 25 Dec 2026 | six checks, clean-up verified, at `6013b67` | `dev/SYNC-GATE-B.md` |
-| Gate B3: installed app on a real iPhone | **Not started.** Proposal written; needs separate approval | none | `dev/SYNC-GATE-B.md` |
+| Gate B3: installed app on a real iPhone | Approved. **Package built and tested locally only; nothing deployed, nothing run on a phone, not passed** | local: 57 page checks, 7 build tests | `dev/SYNC-GATE-B3.md` |
 | B4 pause and restore; B5 recovery written and tried; B6 decisions | Open | none | `dev/SYNC-GATE-B.md` |
 | Wiring the app to all this; the real migration | Not started; after every gate | none | `dev/SYNC-M3.md`, `dev/SYNC-GATE-B.md` |
 
@@ -41,5 +41,6 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 
 **To run everything locally** (made-up data only; needs Node, Playwright and a local PostgreSQL):
 `node --test dev/tests/sync.test.js dev/tests/account.test.js dev/tests/backup.test.js dev/tests/b2-build.test.js`,
-then `bash dev/tests/db/run.sh`, `hosted-scripts.sh`, `recovery-script.sh` and `b2-page.sh` in `dev/tests/db/`,
+`dev/tests/b3-build.test.js`, then `bash dev/tests/db/run.sh`, `hosted-scripts.sh`, `recovery-script.sh`, `b2-page.sh` and
+`b3-page.sh` in `dev/tests/db/`,
 then the four `dev/tests/ui-*.js` scripts with `python3 -m http.server 8765` running.

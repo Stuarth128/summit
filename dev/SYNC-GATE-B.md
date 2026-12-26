@@ -518,7 +518,10 @@ installed planner. It gives no isolation and must not be used.
 **What is required:** an origin that differs from the planner's in host (the scheme stays `https`, the port
 stays 443), at no cost and with no trial, that can be published from this cloud session without a Mac.
 
-**Decision proposal for B3 (nothing built, deployed or created; needs the owner's separate approval)**
+**B3 was approved on 25 December 2026. The package, the checklist and the status are in `dev/SYNC-GATE-B3.md`.
+The proposal below is kept as the record of what was approved.**
+
+**Decision proposal for B3 (as proposed)**
 
 The question B3 answers is the one nothing so far can: does the app keep working as an installed Home Screen app
 on the real iPhone, across restarts, offline, two open copies, and a delete and reinstall. B1 and B2 used Node
