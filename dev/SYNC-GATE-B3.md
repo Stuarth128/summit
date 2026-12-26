@@ -1,12 +1,76 @@
 # Gate B3: Summit Preview on a real iPhone
 
-Status: **package built and tested locally only. Nothing is deployed, no organization or site exists, no mail has
-been sent, and nothing has run on a phone. No part of B3 is passed.** Approved by the owner on 25 December 2026
+Status: **in progress on real devices; the gate is incomplete and not passed.** The package is published on its
+own free host and verified. Sign-in and recovery in a browser on a Mac and on the iPhone, and the installed
+app's separate empty store, are evidenced (see "Real-device evidence so far"). The installed app has not yet
+signed in; offline, conflict, restart, sign-out, reinstall and idle checks are all still open. Originally:
+package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
 phone test; this repository only provides the package, the checks and this document.
 
 B3 answers what nothing so far can: does sign-in and sync keep working as an installed Home Screen app on the
 real phone, offline, across restarts, in two copies at once, and after a delete and reinstall.
+
+## Real-device evidence so far
+
+Checkpoint at 2026-12-26 01:14 UTC, as reported by the administrator from the owner's evidence text. No address,
+code, key or project address was given to this session. The preview host contains an account name, so it is
+written here as `summit-preview-<owner>.github.io`.
+
+**Deployment**
+
+| Item | As reported |
+| --- | --- |
+| Source | This repository at `5627d2dbf1f354c64edbfcb1737d15c1cef5513d` |
+| Host | A separate free Pages repository, `summit-preview-<owner>/summit-preview-<owner>.github.io`, served over HTTPS at the root of `https://summit-preview-<owner>.github.io` |
+| Deploy | Commit `8834006d496252a1c8528008149cf6d3171062e3` in that repository; Actions run `51871020991` |
+| Verification | `verify.sh` passed after the deploy: exactly the 14 files |
+| Package | `8433548944ff` |
+| Service side | One disposable user created beforehand. Temporary free Resend SMTP active, six-digit code. Rate limit 2 emails an hour and 60-second minimum, both unchanged. Public sign-up off. No real records. |
+
+**What each store showed** (times UTC, 26 December 2026)
+
+| Store | Evidence |
+| --- | --- |
+| Mac, browser tab, device `c699f2` (an extra store, not in the plan) | Request accepted 00:43:29. Signed in with the code 00:45:37, account `b29906`. Two made-up notes uploaded, 0 waiting, fingerprint `9e96407dea42`, position 2. |
+| iPhone, browser tab, device `8613d5` (the real phone; browser and iOS version not yet recorded) | First opened 00:49:17. Request accepted 00:50:15. Signed in 00:51:53, same account. Synced at 00:51:54 with 2 changed here: the Mac's two notes arrived. Two more notes added and synced: 4 records, 0 deleted, 0 waiting, fingerprint `4b7442d2b283`, position 4. |
+| iPhone, installed app, device `441193` | Opened 00:53:48 as an installed app: a distinct, empty, signed-out store, other storage none. Two requests failed with `rate_limited`, at 00:54:22 and 00:55:33. Count 2 of 3. **Not signed in.** |
+
+In all three: service worker in control with package `8433548944ff`; other storage none; storage marked
+persistent: no.
+
+**What this establishes**
+
+- The published package is the built one, on a host separate from the planner's.
+- Real mail arrived twice and sign-in by code worked in a browser on two real devices.
+- **Recovery in a browser:** a second real device signed in and received the first device's records.
+- **Installed mode and isolation:** on this phone the installed app has its own storage, separate from the
+  browser's, and starts empty and signed out.
+- The project's rate limit is real and was respected: the third and fourth requests inside the hour were
+  refused by the project, and the app counted both.
+
+**What it does not establish. None of these may be inferred:**
+
+- Anything about the installed app once signed in. It has not signed in.
+- **Opening offline from cold.** "Service worker in control" is not that. It needs airplane mode on **and**
+  Wi-Fi off, the app closed from the app switcher, then opened.
+- That storage will not be marked persistent after sign-in. The "no" readings in the browser stores are after
+  sign-in; the installed app's "no" is from a signed-out store, where the app has not yet asked. Read it again
+  after the installed sign-in.
+- Offline edits, conflict, restart, sign-out, reinstall, idle time: not started.
+- Which browser and iOS version the phone used: to be written down.
+
+**Next, in this order**
+
+1. Installed app: one request is left in that store. Not before 01:57 UTC. If the project refuses it, stop: no
+   reset of the count, no other route, no change to the rate limit.
+2. After the installed sign-in: it must show the same 4 records and fingerprint `4b7442d2b283` (or the current
+   one in the iPhone browser, if anything was added since). Copy the evidence, including the persistence line.
+3. Parts 4 to 7 of the checklist: truly offline edits, cold reopen with edits waiting, resync, the conflict,
+   restart, sign-out in one copy with the other still working.
+4. Part 8, reinstall: at least an hour after the installed app's accepted request, and not before the project's
+   rate window allows it.
+5. Mail rollback after the reinstall sign-in. Then the idle checks.
 
 ## What Summit Preview is
 
@@ -40,7 +104,9 @@ and the two addresses, so any change is a new version.
 
 Safari and the installed app are separate stores on the phone, so each signs in separately, and a reinstalled
 app is a third. Each store allows **at most three requests, at least a minute apart, counting failures**, and
-nothing is ever re-sent automatically. The intended total is **three emails**:
+nothing is ever re-sent automatically. The intended total was **three emails**; the real run began with an extra
+sign-in on a Mac, so it now needs **four accepted codes** (Mac browser, iPhone browser, installed app, installed
+app after reinstall). The original plan:
 
 | When | Store | Emails |
 | --- | --- | --- |
@@ -48,7 +114,9 @@ nothing is ever re-sent automatically. The intended total is **three emails**:
 | Day 1, first hour | Installed app | 1 |
 | Day 1, at least an hour later | Installed app after delete and reinstall | 1 |
 
-The project's own limit is 2 an hour. Keep it there: the plan fits it. If a request fails or a code is missed,
+The project's own limit is 2 an hour, counted across every store. Keep it there. With the Mac detour, the
+installed app's request had to wait for the next hour, and the reinstall request must wait at least an hour after
+that one. If a request fails or a code is missed,
 wait for the next hour; do not raise the limit and do not send test emails from the dashboard. The week-idle
 check should need no new code: the session renews by itself. If it does ask for one, that is a finding to
 record, and one more request is available in that store.
@@ -103,8 +171,10 @@ copy you used and send the text. It contains nothing private. Type the address a
 7. Sign in there with a second code. The fingerprint should match Safari's after "Sync now".
 
 **Part 4. Offline**
-8. Airplane mode on. In the installed app: "Add a note", "Change" a note. "Waiting to upload" shows 2.
-9. Close the app from the app switcher and open it again, still in airplane mode. It must open, still signed in,
+8. Airplane mode on **and Wi-Fi off** (check both in Control Centre; airplane mode alone can leave Wi-Fi on).
+   The card should read "Connection: offline". In the installed app: "Add a note", "Change" a note. "Waiting to upload" shows 2.
+9. Close the app from the app switcher and open it again, still fully offline. This cold opening is the offline
+   proof; the service worker line alone is not. It must open, still signed in,
    with the same notes and 2 waiting.
 10. Airplane mode off. "Sync now" if it has not done so. Waiting returns to 0.
 
@@ -130,14 +200,19 @@ copy you used and send the text. It contains nothing private. Type the address a
 19. Leave the installed app signed in for the idle check below. Send the evidence from each copy.
 
 **Lifecycle and week-idle, recorded separately and only when the time has really passed**
-- After 1 day, 3 days and 7 days without opening it: open the installed app, press "Sync now", copy the evidence.
-  The log line "opened as installed app, 7 d 2 h after the last entry" is the proof of elapsed time. Record
+- Three separate, uninterrupted intervals, each measured from the last time the installed app was opened: at
+  least 1 day, then at least 3 days, then at least 7 days. Opening the app in between restarts the interval, so
+  the three take about 11 days in all. At the end of each: open the installed app, press "Sync now", copy the
+  evidence. The log line "opened as installed app, 7 d 2 h after the last entry" is the proof; the interval
+  recorded is the one the log shows, not the one intended. Record
   whether it was still signed in, whether records were intact, and whether a code was needed.
 - The mail setup can be rolled back before this; if the app asks for a code after a week, record that and decide
   then.
 - None of this may be marked passed before the evidence shows the elapsed time.
 
-**At the end:** in each copy, tick and press "Clear this preview", then remove the app from the Home Screen.
+**At the end:** in every store that was used, tick and press "Clear this preview": the installed app, the
+iPhone browser, **and the Mac browser**, which is a separate store holding a signed-in session. Then remove the
+app from the Home Screen.
 
 ## What the local tests show, and what only the phone can
 
@@ -168,7 +243,8 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
   Nothing else exists to undo.
 - **Replace a bad package:** build again from the commit named in the handoff (or an earlier pinned one) with the
   same two addresses, upload over the old files, run `verify.sh`. Installed copies show "Apply the update".
-- **End of test, in this order:** (1) "Clear this preview" in each copy and remove the app from the Home Screen;
+- **End of test, in this order:** (1) "Clear this preview" in each copy, the Mac browser included, and remove the
+  app from the Home Screen;
   (2) administrator: confirm no session, delete the one user, `readback2.sql` rows 0 and 0; (3) the mail rollback
   in `dev/SYNC-GATE-B.md`, all eight steps, including code length back to 8 and the temporary key deleted;
   (4) turn Pages off, delete the repository, then the organization; (5) confirm the address no longer serves the
@@ -177,9 +253,12 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 - **Nothing to undo elsewhere:** the planner, its data, `main`, the migrations and the project's schema are not
   touched by any of this.
 
-## Open before the phone test can start
+## Open
 
-1. The free organization and its Pages site do not exist yet (administrator).
-2. The temporary mail setup is not in place, and must stay until the reinstall sign-in (administrator).
-3. The one test user does not exist (administrator).
-4. The planner's host must be given to the build (administrator knows it; it is not written here).
+The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
+
+1. The installed app's sign-in and everything after it in the checklist.
+2. The phone's browser and iOS version, to be recorded.
+3. The mail rollback, after the reinstall sign-in.
+4. The three idle intervals.
+5. Final clean-up of all three stores, the user, the mail setup, and the site.

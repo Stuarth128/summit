@@ -1,6 +1,6 @@
 # Account sync: where things stand
 
-One page. Details are in the documents named in each row. Updated 25 December 2026.
+One page. Details are in the documents named in each row. Updated 26 December 2026, 01:14 UTC.
 
 **Production:** the planner is v12 on `main` (`54771dd`), still using its GitHub sync. Nothing in this work is part
 of it. All account-sync work is on the branch `claude/account-sync-foundation` and has never been merged.
@@ -15,7 +15,7 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 | Backup and restore module | Done, local | 7 drill tests | `dev/SYNC-GATE-B.md` |
 | Gate B1: recovery on hosted, made-up records | **Passed on hosted**, one run, publishable key | 36 of 36 at `2bf54f6` | `dev/SYNC-GATE-B.md` |
 | Gate B2: one real email code to the owner | **Passed on hosted**, 25 Dec 2026 | six checks, clean-up verified, at `6013b67` | `dev/SYNC-GATE-B.md` |
-| Gate B3: installed app on a real iPhone | Approved. **Package built and tested locally only; nothing deployed, nothing run on a phone, not passed** | local: 57 page checks, 7 build tests | `dev/SYNC-GATE-B3.md` |
+| Gate B3: installed app on a real iPhone | **In progress on real devices; incomplete, not passed.** Published from `5627d2d` as package `8433548944ff` on its own free host, verified (14 files). Evidenced: sign-in by code and recovery in a browser on a Mac and on the iPhone (4 made-up records, fingerprint `4b7442d2b283`); the installed app opens as a separate, empty, signed-out store. **Not yet:** installed sign-in (two requests refused by the project's rate limit; one left), offline cold open, offline edits, conflict, restart, sign-out, reinstall, idle intervals, clean-up | real: checkpoint 26 Dec 01:14 UTC; local: 57 page checks, 7 build tests | `dev/SYNC-GATE-B3.md` |
 | B4 pause and restore; B5 recovery written and tried; B6 decisions | Open | none | `dev/SYNC-GATE-B.md` |
 | Wiring the app to all this; the real migration | Not started; after every gate | none | `dev/SYNC-M3.md`, `dev/SYNC-GATE-B.md` |
 
@@ -34,7 +34,11 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 - Mail: the free project's built-in sign-in email is a link, not a code, and cannot be edited. B2 used a temporary
   mail setup that has been removed. There is no mail route for anyone but the owner. The project's code length is
   8; the app's field takes 6.
-- Never exercised: Safari, an iPhone, an installed app, a second real device signing in by code.
+- B3 is part-way: a temporary mail setup and one disposable user are live on the development project, and three
+  device stores hold the preview (Mac browser and iPhone browser signed in; installed app signed out). All of it
+  must be cleaned up and rolled back when B3 ends.
+- Never exercised: an installed app that is signed in; anything offline on a phone; idle time. WebKit has not
+  been run in any automated test.
 - The free plan may pause and has no automatic backups; export is the backup.
 - The session check protects only the two sync functions.
 - Journal photos stay on the device.
