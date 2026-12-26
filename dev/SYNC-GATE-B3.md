@@ -1,9 +1,10 @@
 # Gate B3: Summit Preview on a real iPhone
 
 Status: **in progress on real devices; the gate is incomplete and not passed.** The package is published on its
-own free host and verified. Sign-in and recovery in a browser on a Mac and on the iPhone, and the installed
-app's separate empty store, are evidenced (see "Real-device evidence so far"). The installed app has not yet
-signed in; offline, conflict, restart, sign-out, reinstall and idle checks are all still open. Originally:
+own free host and verified. Evidenced on the real iPhone so far (see "Real-device evidence so far"): sign-in by code and recovery in Safari
+and in the installed app, the installed app's separate store, offline edits with a cold reopen, resync, and two
+copies converging after an offline conflict. **Still open: phone restart, sign-out in one copy with the other
+still working, delete and reinstall, the idle intervals, and the final clean-up and rollback.** Originally:
 package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
 phone test; this repository only provides the package, the checks and this document.
@@ -60,7 +61,7 @@ persistent: no.
 - Offline edits, conflict, restart, sign-out, reinstall, idle time: not started.
 - Which browser and iOS version the phone used: to be written down.
 
-**Next, in this order**
+**Next, as planned at checkpoint 1** (steps 1 to 3 are now done except restart and sign-out; see checkpoint 2)
 
 1. Installed app: one request is left in that store. Not before 01:57 UTC. If the project refuses it, stop: no
    reset of the count, no other route, no change to the rate limit.
@@ -71,6 +72,89 @@ persistent: no.
 4. Part 8, reinstall: at least an hour after the installed app's accepted request, and not before the project's
    rate window allows it.
 5. Mail rollback after the reinstall sign-in. Then the idle checks.
+
+### Checkpoint 2: 2026-12-26 06:20 UTC
+
+From the owner's evidence text, as reported by the administrator. The published package is unchanged:
+`8433548944ff`, from `5627d2d`. Times are UTC on 26 December 2026. Same account tag `b29906` throughout.
+
+**Installed app signs in and recovers** (device `441193`)
+
+| Time | Event |
+| --- | --- |
+| 05:02:33 | Code request 3 of 3 accepted by the project. That store has no requests left. |
+| 05:02:51 | Signed in with the six-digit code; the 4 existing records arrived at once. |
+| 05:03:00, 05:03:01 | Two more made-up notes added and synced: 6 records, 0 waiting, fingerprint `353ddbb6d314`, position 6. |
+| after sign-in | Storage marked persistent: **yes**. Service worker in control. |
+
+Mail: Resend's own list shows this as the fourth email in total (one for B2, then B3 on the Mac, in Safari and in
+the installed app), status Opened. The fourth B3 email, for the reinstall, has not been sent.
+
+The iPhone browser store (device `8613d5`) is confirmed by the owner as **Safari**. The iPhone model and iOS
+version have still not been given.
+
+**Offline, in the installed app**
+
+| Time | Event |
+| --- | --- |
+| 05:04:16 | Connection lost. |
+| 05:04:46, 05:04:56 | A note added and a note changed, offline. |
+| 05:05:14 | **Opened again from cold while offline:** still signed in, 7 records, 2 waiting, fingerprint `8ba752d2ffb4`, position 6. |
+| 05:05:58 | Connection returned. |
+| 05:06:19 | Opened again, online. |
+| 05:06:25 | Synced, sent 2: 0 waiting, 7 records, the same fingerprint `8ba752d2ffb4`, position 8. |
+
+**Two copies, one conflict** (Safari `8613d5` and the installed app `441193`)
+
+| Time | Copy | Event |
+| --- | --- | --- |
+| 05:07:20 | Safari | Synced, 3 changed here. |
+| 05:07:47 | Safari | Offline. |
+| 05:07:57 | Safari | Set the shared value. |
+| 05:08:21 | Installed | Connection lost. |
+| 05:08:22 | Installed | Set the shared value (the later one). |
+| 05:08:27 | Installed | Added a note. |
+| 05:08:50 | Safari | Connection returned. |
+| 05:09:06 | Safari | Synced, sent 1. |
+| 05:09:13 | Installed | Synced, sent 2. |
+| 05:09:18 | Safari | Synced, 2 changed here. |
+
+Afterwards both copies: 9 records, 0 deleted, 0 waiting, the same fingerprint `1cd13db51ca6`, position 11, the
+same account, different device tags.
+
+**What checkpoint 2 adds**
+
+- The installed app signs in by code and recovers the account's records. Checklist part 3.
+- The installed store is marked persistent after sign-in on this phone. (Safari's was not.)
+- **Offline works in the installed app, from cold:** edits made offline were kept, the app opened offline after
+  being closed, still signed in, and the edits uploaded when the connection returned. Checklist part 4.
+- **Two copies converge after a conflict:** identical fingerprints mean identical records, shared value included.
+  Checklist part 5.
+
+**Limits of that evidence**
+
+- **Which shared value won was not separately reported.** The fingerprints prove both copies hold the same value.
+  That it is the later one (the installed app's, 05:08:22) follows from the merge rule and the local tests, but
+  the text shown on screen was asked for and has not been reported. Treat "the later one won" as expected, not
+  observed.
+- The evidence text does not say how the connection was cut. That it was airplane mode with Wi-Fi off is as
+  instructed, not independently shown; the app's own log does show "connection lost" and an opening marked
+  offline.
+- iPhone model and iOS version: still missing.
+
+**Not yet evidenced, as of 06:20 UTC**
+
+1. Part 6: a full phone restart, then the installed app still signed in with the same fingerprint.
+2. Part 7: sign out in Safari only (project refuses the old session, nothing left there), then "Sync now" in the
+   installed app still works.
+3. Part 8: delete the Preview app only, reinstall, sign in with one code in the fresh store (not before 06:03
+   UTC and inside the project's rate window), and recover the same fingerprint.
+4. The three idle intervals.
+5. Clean-up of every store (the Mac browser included), deletion of the test user, the mail rollback, and taking
+   the site down.
+
+The temporary mail setup, the 2-an-hour limit and the 60-second minimum stay exactly as they are until the
+reinstall sign-in is evidenced. Nothing is to be run or changed meanwhile.
 
 ## What Summit Preview is
 
@@ -257,8 +341,8 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 
 The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
 
-1. The installed app's sign-in and everything after it in the checklist.
-2. The phone's browser and iOS version, to be recorded.
+1. Checklist parts 6, 7 and 8: restart, sign-out in one copy, delete and reinstall.
+2. The iPhone model and iOS version, to be recorded (the browser is confirmed as Safari).
 3. The mail rollback, after the reinstall sign-in.
 4. The three idle intervals.
 5. Final clean-up of all three stores, the user, the mail setup, and the site.
