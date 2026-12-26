@@ -3,8 +3,10 @@
 Status: **in progress on real devices; the gate is incomplete and not passed.** The package is published on its
 own free host and verified. Evidenced on the real iPhone so far (see "Real-device evidence so far"): sign-in by code and recovery in Safari
 and in the installed app, the installed app's separate store, offline edits with a cold reopen, resync, and two
-copies converging after an offline conflict. **Still open: phone restart, sign-out in one copy with the other
-still working, delete and reinstall, the idle intervals, and the final clean-up and rollback.** Originally:
+copies converging after an offline conflict, a phone restart, sign-out in Safari with the installed app still
+working, and delete and reinstall with full recovery. The temporary mail setup has been rolled back. **Still
+open: the three idle intervals (none measured yet) and the final clean-up. Until both are done the gate is not
+passed.** Originally:
 package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
 phone test; this repository only provides the package, the checks and this document.
@@ -142,7 +144,7 @@ same account, different device tags.
   offline.
 - iPhone model and iOS version: still missing.
 
-**Not yet evidenced, as of 06:20 UTC**
+**Not yet evidenced, as of 06:20 UTC** (items 1 to 3 were done later; see checkpoint 3)
 
 1. Part 6: a full phone restart, then the installed app still signed in with the same fingerprint.
 2. Part 7: sign out in Safari only (project refuses the old session, nothing left there), then "Sync now" in the
@@ -155,6 +157,82 @@ same account, different device tags.
 
 The temporary mail setup, the 2-an-hour limit and the 60-second minimum stay exactly as they are until the
 reinstall sign-in is evidenced. Nothing is to be run or changed meanwhile.
+
+### Checkpoint 3: 2026-12-26, after 21:42 UTC
+
+From the owner's evidence text and confirmations, as reported by the administrator. Package unchanged:
+`8433548944ff`, from `5627d2d`. Times are UTC on 26 December 2026. Same account tag `b29906` throughout.
+
+**Restart, and the installed app after a long gap** (device `441193`)
+
+| Time | Event |
+| --- | --- |
+| 20:55:52 | Opened 15 h 46 min after the last entry: still signed in, 9 records, fingerprint `1cd13db51ca6`, position 11, 0 waiting, persistent yes. |
+| 20:55:54 | Synced, nothing changed. |
+| 21:35:40 | Synced, nothing changed. |
+| 21:35:43 | A note added. |
+| 21:35:44 | Synced, sent 1: 10 records, 0 deleted, 0 waiting, fingerprint `08d810c491ca`, position 12. |
+
+The owner confirmed two things in words: the iPhone was **fully restarted before** the 20:55:52 opening, and
+**Safari was signed out before** the note and upload at 21:35.
+
+**Delete and reinstall** (the Preview app only)
+
+| Time | Event |
+| --- | --- |
+| 21:37:44 | First opening of a new store: "first time in this store", no device name yet, signed out, 0 records, position 0, 0 waiting, codes 0 of 3, persistent no, service worker in control with the same package. |
+| 21:40:39 | One code requested; accepted by the project. |
+| 21:40:51 | Signed in with the six-digit code. Pulled 10 at once, sent 0. |
+| after sign-in | New device tag `931fdb`, same account, persistent yes, 10 records, fingerprint `08d810c491ca`, position 12, 0 waiting. |
+| 21:42:29 | Synced, nothing changed. |
+
+**What checkpoint 3 adds**
+
+- **Part 6, restart:** after a full restart and almost 16 hours, the installed app was still signed in with the
+  same records and fingerprint, and no code was needed.
+- **Part 7, sign-out in one copy:** after Safari was signed out, the installed app's session still worked: it
+  uploaded a new note.
+- **Part 8, reinstall: recovery passes on the real iPhone.** A deleted and reinstalled app started as a new,
+  empty, signed-out store, signed in with one code, and recovered all 10 records with the identical fingerprint
+  and position.
+- Four B3 codes were used in all (Mac browser, Safari, installed app, reinstalled app), one per store.
+
+**Limits of that evidence**
+
+- **The restart and the Safari sign-out rest on the owner's confirmation.** The app's log cannot show a restart,
+  and no evidence text was taken from Safari at sign-out. So Safari's own result ("nothing is left here and the
+  project refuses the old session") is **not evidenced** on the phone; what is evidenced is that the installed
+  app kept working afterwards. The refusal of a signed-out session by the real project was shown in Gate A and
+  B2, not here.
+- The 15 h 46 min gap is a real elapsed time in the log, but it is under one day and is not one of the idle
+  intervals.
+- Which shared value won: still not reported. No inference.
+- iPhone model and iOS version: still not reported. No inference.
+
+**Mail rollback, verified in the development project's settings** (reported by the administrator)
+
+| Item | Read back |
+| --- | --- |
+| Template | Default "Magic link" template restored: success message, default subject and body exactly. |
+| Code length | Back to 8. Expiry 3,600 seconds, unchanged. |
+| Custom SMTP | Disabled: success message and the toggle off. |
+| Rate | Built-in 2 an hour, as stated by the disable dialog. Minimum interval 60 seconds, unchanged. |
+| Sign-ups | Public sign-up still closed. |
+| Resend | The temporary sending-only key for B3 revoked; no API keys remain. No secret was captured anywhere. |
+
+With the mailer back to its default, **no further code can be issued**. If the installed app asks for a sign-in
+during the idle checks, that is a finding to record; it is not to be worked around.
+
+**Still open. B3 is incomplete until both are done.**
+
+1. **The idle intervals. None has been measured.** The owner has been asked to leave the Preview closed until at
+   least 21:42:29 UTC on 27 December. The intervals are at least 1 day, then at least 3 days, then at least 7
+   days, each uninterrupted and measured from the previous opening, each proved by the log line that states the
+   elapsed time.
+2. **Clean-up, after the idle checks:** "Clear this preview" in the installed app and the Mac browser (and
+   Safari, if it holds anything), remove the app, delete the test user and confirm rows 0 and 0, take the site
+   down. Until then the test account, its made-up records, the preview site and the live sessions are kept on
+   purpose. Nothing is to be deleted and nothing moves to production.
 
 ## What Summit Preview is
 
@@ -341,8 +419,9 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 
 The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
 
-1. Checklist parts 6, 7 and 8: restart, sign-out in one copy, delete and reinstall.
-2. The iPhone model and iOS version, to be recorded (the browser is confirmed as Safari).
-3. The mail rollback, after the reinstall sign-in.
-4. The three idle intervals.
-5. Final clean-up of all three stores, the user, the mail setup, and the site.
+1. The three idle intervals: none measured yet.
+2. Final clean-up of every store, the user and the site, after the idle checks.
+3. Not reported, and not needed for the two items above: the iPhone model and iOS version, the shared value
+   shown after the conflict, and evidence text from Safari at sign-out.
+
+Done: checklist parts 1 to 8, and the mail rollback.
