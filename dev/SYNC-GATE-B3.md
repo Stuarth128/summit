@@ -4,9 +4,9 @@ Status: **in progress on real devices; the gate is incomplete and not passed.** 
 own free host and verified. Evidenced on the real iPhone so far (see "Real-device evidence so far"): sign-in by code and recovery in Safari
 and in the installed app, the installed app's separate store, offline edits with a cold reopen, resync, and two
 copies converging after an offline conflict, a phone restart, sign-out in Safari with the installed app still
-working, and delete and reinstall with full recovery. The temporary mail setup has been rolled back. **Still
-open: the three idle intervals (none measured yet) and the final clean-up. Until both are done the gate is not
-passed.** Originally:
+working, and delete and reinstall with full recovery. The temporary mail setup has been rolled back. The one-day idle interval has passed
+(checkpoint 4). **Still open: the 3-day and 7-day idle intervals and the final clean-up. Until all are done the
+gate is not passed.** Originally:
 package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
 phone test; this repository only provides the package, the checks and this document.
@@ -234,6 +234,36 @@ during the idle checks, that is a finding to record; it is not to be worked arou
    down. Until then the test account, its made-up records, the preview site and the live sessions are kept on
    purpose. Nothing is to be deleted and nothing moves to production.
 
+### Checkpoint 4: 28 December 2026, the one-day idle interval
+
+From the owner's evidence text, as reported by the administrator. Same source `5627d2d`, package `8433548944ff`.
+Installed Preview, device `931fdb`, account `b29906`. Times UTC.
+
+| Time | Event |
+| --- | --- |
+| 26 Dec 21:42:29 | Last entry before the gap (a sync with nothing changed). |
+| 28 Dec 14:21:34 | Opened as installed app, **40 h 39 min after the last entry**, as stated by the app's own log. |
+| 28 Dec 14:21:36, 14:21:41 | Synced online twice, successfully, nothing changed. |
+
+State on opening: still signed in, persistent yes, service worker in control, 10 made-up records, 0 deleted,
+0 waiting, fingerprint `08d810c491ca`, position 12: identical to checkpoint 3. Codes requested still 1 of 3, so
+no code was needed.
+
+**The one-day idle interval: PASSED.** The measured interval is 40 h 39 min, uninterrupted. Staying signed in
+across it also means the session renewed by itself, since an access token lasts one hour.
+
+Device, confirmed separately by the owner: **iPhone 12 Pro Max, iOS 26.5.**
+
+**Next**
+
+- **3-day interval:** at least 3 days measured from 28 Dec 14:21:41 UTC, so not before 31 Dec 14:21:41 UTC
+  (08:21:41 in Honduras). The owner has been asked to leave only the Preview closed until after 08:22 Honduras
+  time on 31 December.
+- **7-day interval:** at least 7 days from that next opening.
+- Then the clean-up.
+
+Still not reported, and not inferred: which shared value was shown after the conflict.
+
 ## What Summit Preview is
 
 A small separate app in `dev/b3/`. It is not the planner and not the B2 page. It shares no file with the planner
@@ -419,9 +449,9 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 
 The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
 
-1. The three idle intervals: none measured yet.
+1. The 3-day and 7-day idle intervals. (The one-day interval passed on 28 December: 40 h 39 min.)
 2. Final clean-up of every store, the user and the site, after the idle checks.
-3. Not reported, and not needed for the two items above: the iPhone model and iOS version, the shared value
-   shown after the conflict, and evidence text from Safari at sign-out.
+3. Not reported, and not needed for the two items above: the shared value shown after the conflict, and evidence
+   text from Safari at sign-out. (The device is an iPhone 12 Pro Max on iOS 26.5.)
 
 Done: checklist parts 1 to 8, and the mail rollback.

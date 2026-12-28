@@ -1,6 +1,6 @@
 # Account sync: where things stand
 
-One page. Details are in the documents named in each row. Updated 26 December 2026, after 21:42 UTC.
+One page. Details are in the documents named in each row. Updated 28 December 2026.
 
 **Production:** the planner is v12 on `main` (`54771dd`), still using its GitHub sync. Nothing in this work is part
 of it. All account-sync work is on the branch `claude/account-sync-foundation` and has never been merged.
@@ -15,7 +15,7 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 | Backup and restore module | Done, local | 7 drill tests | `dev/SYNC-GATE-B.md` |
 | Gate B1: recovery on hosted, made-up records | **Passed on hosted**, one run, publishable key | 36 of 36 at `2bf54f6` | `dev/SYNC-GATE-B.md` |
 | Gate B2: one real email code to the owner | **Passed on hosted**, 25 Dec 2026 | six checks, clean-up verified, at `6013b67` | `dev/SYNC-GATE-B.md` |
-| Gate B3: installed app on a real iPhone | **Incomplete, not passed: idle intervals unmeasured, clean-up not done.** Published from `5627d2d` as package `8433548944ff` on its own free host, verified (14 files). Evidenced on the real iPhone: sign-in by code and recovery in Safari and in the installed app; the installed app's separate store, marked persistent after sign-in; offline edits with a cold reopen while offline, then resync; two copies converging after an offline conflict; still signed in after a restart and 15 h 46 min; the installed app still working after Safari signed out; **delete and reinstall recovered all 10 made-up records with the identical fingerprint `08d810c491ca`**. Restart and Safari sign-out rest on the owner's confirmation. Mail rollback verified. **Not yet:** the idle intervals of 1, 3 and 7 days (none measured), final clean-up. Not reported: iPhone model and iOS version, the shared value shown | real: checkpoints 26 Dec 01:14, 06:20 and after 21:42 UTC; local: 57 page checks, 7 build tests | `dev/SYNC-GATE-B3.md` |
+| Gate B3: installed app on a real iPhone | **Incomplete, not passed: 3-day and 7-day idle intervals and clean-up still open.** Published from `5627d2d` as package `8433548944ff` on its own free host, verified (14 files). Evidenced on the real iPhone: sign-in by code and recovery in Safari and in the installed app; the installed app's separate store, marked persistent after sign-in; offline edits with a cold reopen while offline, then resync; two copies converging after an offline conflict; still signed in after a restart and 15 h 46 min; the installed app still working after Safari signed out; **delete and reinstall recovered all 10 made-up records with the identical fingerprint `08d810c491ca`**. Restart and Safari sign-out rest on the owner's confirmation. Mail rollback verified. **One-day idle interval passed** (28 Dec: opened after 40 h 39 min, still signed in, same 10 records and fingerprint, no code needed). iPhone 12 Pro Max, iOS 26.5. **Not yet:** 3-day interval (not before 31 Dec 14:21:41 UTC), 7-day interval, final clean-up. Not reported: the shared value shown | real: checkpoints 26 Dec (three) and 28 Dec; local: 57 page checks, 7 build tests | `dev/SYNC-GATE-B3.md` |
 | B4 pause and restore; B5 recovery written and tried; B6 decisions | Open | none | `dev/SYNC-GATE-B.md` |
 | Wiring the app to all this; the real migration | Not started; after every gate | none | `dev/SYNC-M3.md`, `dev/SYNC-GATE-B.md` |
 
@@ -37,7 +37,7 @@ of it. All account-sync work is on the branch `claude/account-sync-foundation` a
 - B3 is part-way: one disposable user with made-up records and live sessions is kept on the development project,
   the preview site is still published, and the reinstalled app and the Mac browser are still signed in. All of
   it is kept on purpose until the idle checks are done, then cleaned up. The temporary mail setup is rolled back.
-- Never exercised: a day or more of idle time on the phone. WebKit has not
+- Never exercised: three or more days of idle time on the phone. WebKit has not
   been run in any automated test.
 - The free plan may pause and has no automatic backups; export is the backup.
 - The session check protects only the two sync functions.
