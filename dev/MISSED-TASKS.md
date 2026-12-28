@@ -1,6 +1,7 @@
 # Missed tasks: what the app does today, and a proposed recovery flow
 
-Status: **proposal only. Nothing is built.** This branch (`claude/missed-task-recovery-plan`, from `main` at v12)
+Status: **proposal, with three rules approved by the owner on 28 December 2026 (below). Nothing is built, and
+nothing is to be built until Gate B3's three-day and seven-day checks and its clean-up are complete.** This branch (`claude/missed-task-recovery-plan`, from `main` at v12)
 holds this one document. Examples are made up.
 
 ## What happens today when a scheduled task is missed
@@ -23,6 +24,20 @@ low-energy version) and `skip:<date>:<task>`.
 | Time zone | The app uses the phone's local date. The sender uses the time zone in the profile. They disagree when travelling. |
 
 So the report is accurate: a missed session just sits in the past, and the app neither asks nor adjusts.
+
+## Approved by the owner, 28 December 2026 (08:41 Honduras time)
+
+Exactly as proposed:
+
+1. **Moving holds the streak only if the moved occurrence is completed before the task's next scheduled
+   occurrence.** Otherwise the streak breaks at the original date.
+2. **Skipping neither grows nor breaks the streak.** The skip stays visible.
+3. **The existing morning nudge includes one concise clause** when something is unresolved. No new notification
+   type, no repeats.
+
+Conditions on the work, when it starts: implementation of R1, R2 and R3 on an isolated branch; free options
+only; the made-up acceptance cases below verified before any deployment is asked for. The other rows of
+"Honest numbers" remain recommendations until confirmed.
 
 ## Principles
 
@@ -65,15 +80,15 @@ next week starts from this list.
 **Goals.** Where a task feeds a goal or course, the card says so, and the goal shows "1 session behind" while an
 occurrence is unsettled or skipped. This is a worked-out line, not a stored number.
 
-## Honest numbers (recommended rules; each needs the owner's yes)
+## Honest numbers (the two streak rows are approved; the rest are recommendations)
 
 | Question | Recommendation |
 | --- | --- |
 | XP for "I did it" confirmed later | Full. It was done. |
 | XP for a moved occurrence | Full when done, on the day it is done. Nothing before. |
 | Smaller version | Half, as the low-energy version already is. |
-| Streak when moved | Holds if the moved occurrence is done before the task's next scheduled occurrence. Otherwise it breaks at the original date. |
-| Streak when skipped | Does not break, does not grow. The skip is visible. |
+| Streak when moved (**approved**) | Holds if the moved occurrence is done before the task's next scheduled occurrence. Otherwise it breaks at the original date. |
+| Streak when skipped (**approved**) | Does not break, does not grow. The skip is visible. |
 | Day and week score | A moved occurrence counts against its original day until done, then counts on the day done. A skipped one leaves the total but is counted in "Left open". |
 | Is "confirmed afterwards" visible | Yes, a small mark in the day view and the review, so a week of back-filled ticks reads differently from a week done on time. |
 
@@ -104,7 +119,7 @@ The widget script and the sender share the schedule rules and must learn `res:` 
 No new notification type and no paid service. The existing free sender (a scheduled job every 20 minutes) is
 enough. One change only: the existing **morning** message gains a clause when something is unsettled ("and one
 from Saturday to settle"). No separate notification, no repeats through the day, nothing once the item has aged
-out. Whether to do even this is the owner's choice; the flow works without it.
+out. **Approved.**
 
 ## Acceptance cases (made-up data)
 
@@ -136,7 +151,8 @@ is a release of the planner.
 
 1. **Now:** nothing but this document. Gate B3 is still running on the phone (idle intervals, then clean-up) and
    should not share attention with a planner release.
-2. **After B3 is closed:** owner decisions on the "Honest numbers" table and the morning clause.
+2. **After B3 is closed** (three-day and seven-day checks and clean-up all complete): confirm the remaining
+   "Honest numbers" rows. The two streak rules and the morning clause are already approved.
 3. **Milestone R1, on its own branch from `main`:** unsettled detection, the `res:` record, the Today card with
    all five choices, skip with a reason. Tests for the six cases. Released as its own version.
 4. **Milestone R2:** "Left open" in the weekly review, ageing, the goal line, the afterwards mark.
