@@ -5,8 +5,9 @@ own free host and verified. Evidenced on the real iPhone so far (see "Real-devic
 and in the installed app, the installed app's separate store, offline edits with a cold reopen, resync, and two
 copies converging after an offline conflict, a phone restart, sign-out in Safari with the installed app still
 working, and delete and reinstall with full recovery. The temporary mail setup has been rolled back. The one-day idle interval has passed
-(checkpoint 4). **Still open: the 3-day and 7-day idle intervals and the final clean-up. Until all are done the
-gate is not passed.** Originally:
+(checkpoint 4). **Still open: the 3-day idle interval (31 December) and the final clean-up. Until both are done the gate is not
+passed.** By the owner's decision of 30 December the idle validation is the one-day and three-day checks; the
+seven-day check is no longer part of the gate (see "Idle scope"). Originally:
 package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
 phone test; this repository only provides the package, the checks and this document.
@@ -259,10 +260,105 @@ Device, confirmed separately by the owner: **iPhone 12 Pro Max, iOS 26.5.**
 - **3-day interval:** at least 3 days measured from 28 Dec 14:21:41 UTC, so not before 31 Dec 14:21:41 UTC
   (08:21:41 in Honduras). The owner has been asked to leave only the Preview closed until after 08:22 Honduras
   time on 31 December.
-- **7-day interval:** at least 7 days from that next opening.
-- Then the clean-up.
+- ~~7-day interval~~: removed from the gate by the owner on 30 December; see "Idle scope".
+- Then the reviewed handoff and the clean-up.
 
 Still not reported, and not inferred: which shared value was shown after the conflict.
+
+### Idle scope: owner decision, 30 December 2026
+
+**The planned idle validation is the first check (done, 40 h 39 min) and the three-day check only.** The
+seven-day interval written into this runbook earlier is withdrawn from the gate. The three-day interval is not
+shortened: it is at least 72 hours from 28 Dec 14:21:41 UTC, so not before 31 Dec 14:21:41 UTC. The check is
+scheduled for 31 December at 08:25 Honduras time (14:25 UTC), which satisfies it.
+
+**One specific technical reason a seven-day check would still tell us something. This is flagged for a separate
+decision, not added back.**
+
+- WebKit has a rule that removes a site's script-written storage (which is where this app keeps its session and
+  records) after **seven days** of browser use without the person interacting with that site. A three-day check
+  does not cross that line; only a check at seven days or more does.
+- As far as is known, that rule applies to sites in Safari and **not** to an app added to the Home Screen, and
+  this installed store reported "persistent: yes". Both point to the installed app being safe. Neither is proof,
+  and the WebKit documentation could not be re-read from this session, so this is stated from general knowledge.
+- Nothing on the service side changes at seven days: sessions on this project are not time-boxed, and a session
+  renews whenever the app is opened.
+- What is at stake if the assumption is wrong: after a week unopened, the installed app would start empty and
+  signed out. Records are not lost (they are on the service and come back on sign-in), but the person would need
+  a new code.
+
+Options for the owner, none taken:
+
+| Option | Cost | What it gives |
+| --- | --- | --- |
+| A. Close B3 after the three-day check, as decided. Record the seven-day question as a known, untested limit. | None | B3 closes on 31 December. The limit is carried into the later decisions (B6) and would show itself in real use as a sign-in prompt, not as lost data. |
+| B. After the three-day check, leave only the installed Preview on the phone, untouched, and open it once on or after 7 January. Everything else proceeds. | Clean-up of the test user and the site waits about a week. No money, no mail, no effort until then. | Direct evidence across the seven-day line on this phone and iOS version. |
+
+Recommendation: A matches the decision and is reasonable given the two signs above. B is the only way to
+replace an assumption with evidence, and costs only a delayed clean-up. This is the owner's call.
+
+### After the three-day check: verification, handoff, clean-up
+
+Nothing below is done before the three-day evidence exists **and** an explicit, reviewed handoff says to proceed.
+No paid service is involved at any step.
+
+**1. Is the three-day evidence acceptable?** From the installed app's evidence text (device `931fdb`):
+
+- [ ] A log line "opened as installed app, … after the last entry" showing **at least 3 d 0 h** (72 hours or
+      more since 28 Dec 14:21:41 UTC).
+- [ ] Package `8433548944ff`, built from `5627d2d…`; service worker in control.
+- [ ] Session: signed in, account `b29906`; codes requested still 1 of 3.
+- [ ] Records 10, deleted 0, waiting 0, fingerprint `08d810c491ca`, position 12.
+- [ ] A sync after opening that completed (sent 0, changed 0 is the expected result).
+- [ ] Other storage visible: none.
+
+If the app opens signed out or asks for a code: that is the finding. No code can be issued (the mailer is back
+to its default) and none is to be arranged. Record exactly what the evidence shows and stop for a decision.
+
+**2. Verification before anything is removed** (administrator; read-only)
+
+- [ ] `bash dev/b3/verify.sh https://summit-preview-<owner>.github.io <package folder>` still ends `VERIFIED`.
+      (If the folder is gone, rebuilding from `5627d2d` with the same two addresses gives the same package
+      version.)
+- [ ] `dev/hosted/readback2.sql`: everything as recorded except the row counts, which should show the one test
+      account and its made-up records.
+- [ ] Settings read back: default link template, code length 8, custom SMTP off, 2 an hour, 60 seconds, public
+      sign-up off. Resend: no API keys.
+- [ ] The planner on the phone opens and works as before.
+
+**3. Reviewed handoff.** The evidence and the three lists above go to the owner and to this session. The gate
+result is written into this document first: what passed, on whose evidence, and the limits. Clean-up starts only
+after that entry is committed and the owner says go.
+
+**4. Clean-up, in this order** (each line reported back as done; never a key, address or code)
+
+Devices first, while the account still exists, so each copy can end its own session:
+
+- [ ] iPhone, installed Preview: tick, "Clear this preview"; expect `CLEARED: VERIFIED`; copy that text. Then
+      remove the Preview from the Home Screen. **Not the planner's icon.**
+- [ ] iPhone, Safari: open the preview address. It should be signed out. Tick, "Clear this preview"; expect
+      `CLEARED: VERIFIED`.
+- [ ] Mac browser: open the preview address (it is still signed in there). Tick, "Clear this preview"; expect
+      `CLEARED: VERIFIED`.
+
+Service:
+
+- [ ] Confirm the test user has no session left. Delete that one user.
+- [ ] `readback2.sql`: rows 0 and 0, everything else exactly as recorded after B2.
+
+Site:
+
+- [ ] Turn Pages off; delete the repository; delete the organization.
+- [ ] Confirm the address no longer serves the app.
+
+Local:
+
+- [ ] Delete the package folder and any temporary checkout.
+- [ ] The free Resend account may stay or go: the owner's choice. It holds no key.
+
+**5. Close-out.** Record the clean-up read-backs here and in `dev/SYNC-STATUS.md`. Not touched by any of this:
+the planner, its data, `main`, the migrations, the project's schema. B4 to B6 remain open after B3, and nothing
+moves to production.
 
 ## What Summit Preview is
 
@@ -449,7 +545,8 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 
 The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
 
-1. The 3-day and 7-day idle intervals. (The one-day interval passed on 28 December: 40 h 39 min.)
+1. The 3-day idle interval, 31 December. (The one-day interval passed on 28 December: 40 h 39 min. The 7-day
+   interval is no longer part of the gate.)
 2. Final clean-up of every store, the user and the site, after the idle checks.
 3. Not reported, and not needed for the two items above: the shared value shown after the conflict, and evidence
    text from Safari at sign-out. (The device is an iPhone 12 Pro Max on iOS 26.5.)
