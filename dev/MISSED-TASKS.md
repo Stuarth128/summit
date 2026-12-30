@@ -1,7 +1,9 @@
 # Missed tasks: what the app does today, and a proposed recovery flow
 
 Status: **proposal, with three rules approved by the owner on 28 December 2026 (below). Nothing is built, and
-nothing is to be built until Gate B3's three-day and seven-day checks and its clean-up are complete.** This branch (`claude/missed-task-recovery-plan`, from `main` at v12)
+nothing is to be built until Gate B3's three-day check and its clean-up are complete and an explicit reviewed
+handoff says to start.** (On 30 December the owner set B3's idle validation to the one-day and three-day checks;
+if a seven-day check is separately decided, see the note under "Implementation sequence".) This branch (`claude/missed-task-recovery-plan`, from `main` at v12)
 holds this one document. Examples are made up.
 
 ## What happens today when a scheduled task is missed
@@ -143,22 +145,37 @@ out. **Approved.**
 6. **Never silent.** Across all cases: no occurrence becomes done, moved or skipped without a tap; XP, streak and
    scores can each be recomputed from the records and match what the screens show.
 
-## Sequencing
+## Implementation sequence
 
-This does not depend on account sync: it uses the store and the key shapes the app already has, and the new
-records will carry over to account sync unchanged. It does touch the app files, the widget and the sender, so it
-is a release of the planner.
+**Entry condition for any of it:** B3's three-day evidence accepted, B3 clean-up done and read back, and an
+explicit reviewed handoff. If the owner separately chooses to leave the installed Preview on the phone for a
+seven-day check, that is on a different origin and does not technically conflict with planner work; whether R1
+may start meanwhile is part of that decision.
 
-1. **Now:** nothing but this document. Gate B3 is still running on the phone (idle intervals, then clean-up) and
-   should not share attention with a planner release.
-2. **After B3 is closed** (three-day and seven-day checks and clean-up all complete): confirm the remaining
-   "Honest numbers" rows. The two streak rules and the morning clause are already approved.
-3. **Milestone R1, on its own branch from `main`:** unsettled detection, the `res:` record, the Today card with
-   all five choices, skip with a reason. Tests for the six cases. Released as its own version.
-4. **Milestone R2:** "Left open" in the weekly review, ageing, the goal line, the afterwards mark.
-5. **Milestone R3:** widget and sender learn `res:`; the profile time zone rule in the app; the morning clause if
-   approved. Changed together, since they share the schedule rules.
-6. Account-sync integration (M3 proper) later adds `res:` to its key list; no other change expected.
+**Rules for all three milestones:** an isolated branch from `main`, never the account-sync branch; free options
+only; made-up data only; the acceptance cases above automated and passing, with the existing regression and
+tab-switching suites, before any deployment is asked for; each milestone is its own release with its own version
+bump in `sw.js`, and each needs its own approval to merge.
+
+**Approved rules built in from R1:** (1) a moved occurrence keeps the streak only if completed before the task's
+next scheduled occurrence; (2) a skip neither grows nor breaks the streak; (3) the existing morning nudge carries
+one concise clause when something is unresolved (R3).
+
+| | R1: ask and record | R2: review and honesty | R3: outside the app |
+| --- | --- | --- | --- |
+| Goal | After a missed occurrence, the next check-in asks once and records the answer | Nothing is buried; late ticks are visible | Widget, nudges and time zone agree with the app |
+| Builds | Unsettled detection (worked out, never stored). The `res:` record. The Today review card with all five choices. Move picker. Skip with reason. Streak rules 1 and 2. Moved occurrences shown on their target day | "Left open" in the weekly review with ageing. Card ageing (two snoozes or seven days). The goal line "1 session behind". The "confirmed afterwards" mark. Day and week score rules | `widget.js` and the sender learn `res:` and the mark. The plan day judged in the profile's time zone in the app. The morning clause (rule 3) |
+| Touches | `js/core.js` (rules, streak), `js/views.js`, `js/main.js`, `css/app.css`, `sw.js` version | `js/pages.js`, `js/views.js`, `js/widgets.js`, `js/core.js` (scores), `sw.js` version | `widget.js`, the sender in the private repository, `js/core.js` (dates), `sw.js` version |
+| Does not touch | Widget, sender, sync files, migrations | Widget, sender, sync files, migrations | Sync files, migrations, the sender's schedule |
+| Acceptance | Cases 1, 2, 4 and 6; case 3 up to the second "Later" | Case 3 in full; scores and XP recomputed from records match the screens | Case 5; the widget and a dry run of the sender agree with the app on the same made-up plan |
+| Known gap while it is the only one released | The widget and nudges still treat a moved occurrence as absent on its new day | Same | None |
+| Needs from the owner | Go-ahead; then release approval | Remaining "Honest numbers" rows confirmed; release approval | Approval to change the private repository's sender; release approval |
+
+R3 is the only milestone that changes the private repository, and only its sender script, not the plan or the
+schedule. It needs that named explicitly in its approval.
+
+**After R3:** when the app is later wired to account sync, `res:` is added to that work's key list. No other
+change is expected.
 
 Not checked while writing this: what the app does if it is left open across midnight, and how the widget shows a
 past day.
