@@ -5,8 +5,10 @@ own free host and verified. Evidenced on the real iPhone so far (see "Real-devic
 and in the installed app, the installed app's separate store, offline edits with a cold reopen, resync, and two
 copies converging after an offline conflict, a phone restart, sign-out in Safari with the installed app still
 working, and delete and reinstall with full recovery. The temporary mail setup has been rolled back. The one-day idle interval has passed
-(checkpoint 4). **Still open: the 3-day idle interval (31 December) and the final clean-up. Until both are done the gate is not
-passed.** By the owner's decision of 30 December the idle validation is the one-day and three-day checks; the
+(checkpoint 4). **Still open: the 3-day idle interval and the final clean-up. Until both are done the gate is not passed.** The
+check on 31 December measured 69 h 36 min 42 s, about 2 h 23 min short of 72 hours, because the app had been
+opened twice more on 28 December: a good observation, **not a three-day pass** (checkpoint 5). The owner's
+decision between a strict repeat and a deliberate waiver is pending. By the owner's decision of 30 December the idle validation is the one-day and three-day checks; the
 seven-day check is no longer part of the gate (see "Idle scope"). Originally:
 package built and tested locally only. Approved by the owner on 25 December 2026
 as an isolated iPhone preview. The administrator sets up the free organization and site and coordinates the
@@ -265,6 +267,50 @@ Device, confirmed separately by the owner: **iPhone 12 Pro Max, iOS 26.5.**
 
 Still not reported, and not inferred: which shared value was shown after the conflict.
 
+### Checkpoint 5: 31 December 2026, the three-day check fell short of 72 hours
+
+From the owner's evidence text, received 31 Dec 17:07 UTC, as reported by the administrator. Installed iPhone
+app, device `931fdb`, account `b29906`, built from `5627d2dbf1f354c64edbfcb1737d15c1cef5513d`, package
+`8433548944ff`. Times UTC.
+
+| Time | Log entry |
+| --- | --- |
+| 28 Dec 14:21:34 to 14:21:41 | Checkpoint 4: opened, synced twice. |
+| 28 Dec 16:53:55 | **Opened again.** |
+| 28 Dec 16:53:57 | Synced. |
+| 28 Dec 19:30:13 | **Opened again.** |
+| 28 Dec 19:30:15 | Synced. **This is the last entry before the gap.** |
+| 31 Dec 17:06:57 | Opened; the app's log says 2 d 21 h after the last entry. |
+| 31 Dec 17:06:59, 17:07:05 | Synced twice: sent 0, changed 0, refused 0. |
+
+State on opening: signed in, online, service worker in control, persistent yes, 10 records, 0 deleted,
+0 waiting, fingerprint `08d810c491ca`, position 12, codes 1 of 3, no other storage. Identical to checkpoints 3
+and 4. No code was needed.
+
+**The measured uninterrupted interval is 69 h 36 min 42 s** (28 Dec 19:30:15 to 31 Dec 17:06:57). That is
+**2 h 23 min 18 s short of 72 hours.** The two extra openings on 28 December restarted the interval after the
+14:21:41 mark this runbook had counted from, so the earliest valid time had moved to 31 Dec 19:30:15 UTC.
+
+**Result: not a three-day pass.** It is a successful observation of retention, session renewal and sync after
+69.6 hours idle. It is recorded as exactly that.
+
+**Decision pending with the owner. Neither option has been taken.**
+
+| Option | What it means | Cost | What it adds |
+| --- | --- | --- | --- |
+| Strict repeat | Leave the Preview closed from 31 Dec 17:07:05 UTC. Open it once, not before **3 Jan 17:07:05 UTC** (11:07:05 in Honduras). | Three more days. Clean-up and everything waiting on B3 move to 3 January or later. No money, no mail. | A three-day pass as the gate defines it. |
+| Deliberate waiver | The owner explicitly accepts 69 h 36 min as sufficient for this gate. The record says "waived at 69 h 36 min", never "passed". | None in time. The record carries a waiver. | Nothing new technically. |
+
+Technical note for the decision: no known mechanism changes between 69.6 and 72 hours. An access token lasts one
+hour, so the session had already renewed across a gap about seventy times longer; sessions on this project are
+not time-boxed; the one storage rule that depends on elapsed days sits at seven. So a strict repeat is not
+expected to show anything different. Its value is that the gate means what it says.
+
+If the repeat is chosen: any opening before the time above restarts the interval again, which is what happened
+here. A reminder set some minutes after the earliest time, and no opening in between, avoids a second miss.
+
+The seven-day check stays out of the gate, as decided on 30 December.
+
 ### Idle scope: owner decision, 30 December 2026
 
 **The planned idle validation is the first check (done, 40 h 39 min) and the three-day check only.** The
@@ -304,8 +350,10 @@ No paid service is involved at any step.
 
 **1. Is the three-day evidence acceptable?** From the installed app's evidence text (device `931fdb`):
 
-- [ ] A log line "opened as installed app, … after the last entry" showing **at least 3 d 0 h** (72 hours or
-      more since 28 Dec 14:21:41 UTC).
+- [ ] A log line "opened as installed app, … after the last entry" showing **at least 3 d 0 h**, and the two
+      timestamps either side of the gap at least 72 hours apart. The interval runs from the **last log entry of
+      any kind**; as of checkpoint 5 that is 31 Dec 17:07:05 UTC, so not before 3 Jan 17:07:05 UTC. (Or: an
+      explicit owner waiver of the 31 December result, recorded as a waiver.)
 - [ ] Package `8433548944ff`, built from `5627d2d…`; service worker in control.
 - [ ] Session: signed in, account `b29906`; codes requested still 1 of 3.
 - [ ] Records 10, deleted 0, waiting 0, fingerprint `08d810c491ca`, position 12.
@@ -545,7 +593,8 @@ attempted. So **no WebKit or Safari behaviour has been tested at all**, simulate
 
 The site, the mail setup and the test user are in place (see "Real-device evidence so far"). Still open:
 
-1. The 3-day idle interval, 31 December. (The one-day interval passed on 28 December: 40 h 39 min. The 7-day
+1. The 3-day idle interval: measured 69 h 36 min 42 s on 31 December, short of 72 hours; strict repeat (not before
+   3 Jan 17:07:05 UTC) or an explicit waiver is the owner's pending decision. (The one-day interval passed on 28 December: 40 h 39 min. The 7-day
    interval is no longer part of the gate.)
 2. Final clean-up of every store, the user and the site, after the idle checks.
 3. Not reported, and not needed for the two items above: the shared value shown after the conflict, and evidence
